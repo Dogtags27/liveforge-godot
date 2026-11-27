@@ -190,10 +190,11 @@ func get_json(feature: String, default: Variant = {}) -> Variant:
 	return get_value(feature, default)
 
 
-## The variant key Flagsmith assigned to this player ("control", "learn_by_doing", …), or "".
+## The variant key Flagsmith serves this player ("control", "learn_by_doing", …), or "" when the
+## flag is unknown or disabled. Flagsmith assigns variants as soon as an experiment exists, but a
+## disabled flag (for example, an experiment not yet started) serves nothing, so show control for "".
 func variant(feature: String) -> String:
-	var f: Variant = _flags.get(feature)
-	return "" if f == null else str(f["variant"])
+	return U.served_variant(_flags.get(feature))
 
 
 ## Records that the player actually saw their variant. Call it where the variant is shown, not where

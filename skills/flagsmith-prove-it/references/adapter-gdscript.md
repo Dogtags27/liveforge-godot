@@ -15,7 +15,7 @@ match Liveforge.experiment("FEATURE"):
 	"VARIANT":
 		_show_variant()
 	_:
-		_show_control()    # "control", "" (not enrolled / offline): always the safe default
+		_show_control()    # "control", "" (flag disabled, e.g. before start; not enrolled; offline): the safe default
 ```
 
 Read-only (no exposure), e.g. in a loading screen: `Liveforge.variant("FEATURE")`.

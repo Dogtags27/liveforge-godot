@@ -104,6 +104,22 @@ func test_forced_variants_pin_and_unenroll() -> void:
 	assert_eq(flags["boss_speed"]["value"], 140)
 
 
+func test_disabled_flag_serves_no_variant() -> void:
+	# Before start, Flagsmith already assigns variants but serves the flag disabled
+	# (observed: 23 control / 17 learn_by_doing, all enabled=false). Games must show control.
+	var flags := U.parse_flags({"flags": [
+		{"feature": {"name": "onboarding_style", "type": "MULTIVARIATE"}, "enabled": false, "feature_state_value": "guided",
+			"variant": "learn_by_doing", "metadata": {"experiment": {"id": 2, "in_experiment": true}}},
+		{"feature": {"name": "aa_check", "type": "MULTIVARIATE"}, "enabled": true, "feature_state_value": "a",
+			"variant": "b", "metadata": {"experiment": {"id": 3, "in_experiment": true}}},
+	]})
+	assert_eq(U.served_variant(flags["onboarding_style"]), "", "assigned but not served")
+	assert_eq(U.served_variant(flags["aa_check"]), "b")
+	assert_eq(U.served_variant(null), "", "unknown flag")
+	U.apply_forced_variants(flags, {"onboarding_style": "learn_by_doing"})
+	assert_eq(U.served_variant(flags["onboarding_style"]), "learn_by_doing", "a forced preview shows the variant")
+
+
 func test_srm_known_values() -> void:
 	# Balanced split → no mismatch.
 	assert_almost_eq(U.srm_p_value([500, 500]), 1.0, 1e-9)

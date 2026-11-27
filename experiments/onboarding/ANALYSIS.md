@@ -146,6 +146,7 @@ These are produced by [analyze.py](analyze.py).
 | 12 sessions not exposed (§5.2) | Excluded by Flagsmith's exposure-based analysis, as designed |
 | Analysis tooling changed after the data: the editor verdict fix and the `decide` rule in `3d6a4d5`, plus these scripts | Display and decision code only. The game, flags, metrics, allocation and bot model were unchanged from `7acc6e0` |
 | Secondary analyses in §5 | Labelled as not pre-registered; they don't feed the decision |
+| Game changes after the bot run: a live-event ribbon on the title screen (event name only) and its banner on the results screen. `Liveforge.variant()` now returns `""` for a disabled flag | No effect on any recorded session. Bots skip both screens, room 1 is unchanged, and the experiment's flag is enabled while it runs. A human cohort would play this build |
 
 There were no changes to the hypothesis, metrics, allocation, bot profiles or decision rule.
 

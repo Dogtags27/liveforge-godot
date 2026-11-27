@@ -291,6 +291,15 @@ static func apply_forced_variants(flags: Dictionary, forced: Dictionary) -> void
 		if flags.has(feature):
 			flags[feature]["variant"] = str(forced[feature])
 			flags[feature]["in_experiment"] = false
+			flags[feature]["enabled"] = true   # a forced preview shows the variant even before start
+
+
+## The variant a parsed flag actually serves: "" for an unknown or disabled flag. Before an
+## experiment starts, Flagsmith already assigns variants but serves the flag disabled.
+static func served_variant(flag: Variant) -> String:
+	if not (flag is Dictionary) or not bool(flag.get("enabled", false)):
+		return ""
+	return str(flag.get("variant", ""))
 
 
 ## Flagsmith's thresholds: > 95% chance of being better is a win, < 5% a loss, otherwise inconclusive.

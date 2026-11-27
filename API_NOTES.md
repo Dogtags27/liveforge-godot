@@ -97,10 +97,15 @@ POST {api}/api/v1/events      (self-hosted; regex ^events/?$)
 ```json
 {"feature":ID,"name":"Onboarding style","hypothesis":"…",
  "metrics":[{"metric":MID,"expected_direction":"increase"}],
- "experiment_rollout":{"enabled":true,"rollout_percentage":100,
+ "experiment_rollout":{"enabled":false,"rollout_percentage":100,
    "feature_state_value":{"type":"string","value":"control"},
    "multivariate_feature_state_values":[{"multivariate_feature_option":OPT,"percentage_allocation":50}]}}
 ```
+
+> **Create with `"enabled": false`; `start` enables it.**
+> - **Why:** the rollout is a system segment override written at create time with this `enabled`. An enabled override serves the variant immediately, *even while the experiment is `created`* (`services.py`: "An enabled override is already enrolling identities, whatever the experiment's status says").
+> - **Observed:** a no-skill baseline run that created with `enabled: true` served the variant for about 85 s before start.
+> - **Even when disabled:** identities are *assigned* a variant before start, with `enabled=false`. An SDK that reads the variant without checking `enabled` would show it early. Liveforge's `variant()` returns `""` for a disabled flag.
 
 **Results payload:**
 ```
