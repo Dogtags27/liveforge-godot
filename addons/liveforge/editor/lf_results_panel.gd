@@ -7,7 +7,7 @@ extends VBoxContainer
 const S := preload("res://addons/liveforge/runtime/lf_settings.gd")
 const U := preload("res://addons/liveforge/runtime/lf_util.gd")
 const ForestPlot := preload("res://addons/liveforge/editor/lf_forest_plot.gd")
-const SRM_ALERT_P := 0.001   # Flagsmith flags a sample-ratio mismatch at one-in-a-thousand or rarer
+const SRM_ALERT_P := U.SRM_ALERT_P   # Flagsmith flags a sample-ratio mismatch at one-in-a-thousand or rarer
 
 var admin: Node
 
@@ -201,12 +201,14 @@ func _selected_metric() -> Dictionary:
 	return all[0] if all is Array and not all.is_empty() else {}
 
 
-func _expected_direction() -> String:
+## The selected metric's definition on the experiment: `direction` (the metric's polarity, which
+## Flagsmith's chance_to_win already follows) and `expected_direction` (primary or guardrail).
+func _metric_definition() -> Dictionary:
 	var want := _metric_picker.get_item_id(_metric_picker.selected) if _metric_picker.item_count > 0 else -1
 	for m: Variant in _current.get("metrics", []):
 		if m is Dictionary and int(m.get("metric", -1)) == want:
-			return str(m.get("expected_direction", "increase"))
-	return "increase"
+			return m
+	return {}
 
 
 func _render() -> void:
@@ -215,7 +217,9 @@ func _render() -> void:
 	var metric := _selected_metric()
 	var variants: Dictionary = metric.get("variants", {}) if metric.get("variants") is Dictionary else {}
 	var inference: Dictionary = metric.get("inference", {}) if metric.get("inference") is Dictionary else {}
-	var direction := _expected_direction()
+	var definition := _metric_definition()
+	var direction := str(definition.get("expected_direction", "increase"))
+	var metric_direction := str(definition.get("direction", "up"))
 	var rows := []
 	var control: Dictionary = variants.get("control", {})
 	var best: Dictionary = {}
@@ -231,7 +235,7 @@ func _render() -> void:
 		if key == "control" or not (inf is Dictionary):
 			item.set_text(3, "—" if key == "control" else "collecting")
 			continue
-		var vd := U.verdict(float(inf["chance_to_win"]), direction)
+		var vd := U.verdict(float(inf["chance_to_win"]), direction, metric_direction)
 		item.set_text(3, U.format_lift(float(inf["lift"])))
 		item.set_text(4, "%s to %s" % [U.format_lift(float(inf["ci_low"])), U.format_lift(float(inf["ci_high"]))])
 		item.set_text(5, "%d%%" % roundi(float(vd["p_better"]) * 100.0))
@@ -256,16 +260,23 @@ func _render() -> void:
 		var crosses := float(best["ci_low"]) < 0.0 and float(best["ci_high"]) > 0.0
 		_lift_caption.text = "95%% CI %s to %s%s" % [U.format_lift(float(best["ci_low"])), U.format_lift(float(best["ci_high"])), " · crosses zero" if crosses else ""]
 		_n_value.text = "%d / %d" % [n_control, int(best["n"])]
-		match str(best["verdict"]):
-			"win":
-				_set_verdict("win", "Winning: %s" % best["key"])
-			"loss", "ok":
-				_set_verdict("loss" if best["verdict"] == "loss" else "win", "Losing: keep control" if best["verdict"] == "loss" else "Guardrail holds")
-			_:
-				_set_verdict("inconclusive", "Inconclusive")
+		if best["guardrail"]:
+			_set_verdict("loss" if best["verdict"] == "loss" else "win", "Guardrail breached" if best["verdict"] == "loss" else "Guardrail holds")
+		else:
+			match str(best["verdict"]):
+				"win":
+					_set_verdict("win", "Winning: %s" % best["key"])
+				"loss":
+					_set_verdict("loss", "Losing: keep control")
+				_:
+					_set_verdict("inconclusive", "Inconclusive")
 
 	var notes := PackedStringArray()
 	var payload: Variant = _results.get("payload", {})
+	# The decision covers the whole experiment (primary + guardrails + SRM), whatever metric is shown.
+	var decision := U.decide(_current.get("metrics", []), payload if payload is Dictionary else {})
+	if decision["decision"] != "collecting":
+		notes.append("Decision rule: " + str(decision["reason"]))
 	var srm: Variant = payload.get("srm_p_value") if payload is Dictionary else null
 	var srm_source := "Flagsmith"
 	if srm == null and variants.size() >= 2:
@@ -283,7 +294,7 @@ func _render() -> void:
 		notes.append("Results as of %s%s · status %s" % [str(_results["as_of"]).left(19).replace("T", " "), " (final)" if _results.get("is_final", false) else "", _current.get("status", "")])
 	_notes.text = "\n".join(notes)
 	_ship.disabled = not (str(_current.get("status", "")) in ["running", "paused"])
-	_ship.set_meta("best", best)
+	_ship.set_meta("decision", decision)
 
 
 func metric_aggregation() -> String:
@@ -314,23 +325,30 @@ func _set_empty(message: String) -> void:
 		_set_verdict("collecting", "No results")
 
 
-## Human approval gate: shows the decision Flagsmith's thresholds imply and lets the human choose.
+## Human approval gate: shows what the decision rule (U.decide) implies and lets the human confirm.
+## A breached guardrail or a sample-ratio mismatch means the variant is never the default choice.
 func _ask_ship() -> void:
-	var best: Dictionary = _ship.get_meta("best", {})
+	var decision: Dictionary = _ship.get_meta("decision", {})
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Ship winner: %s" % _current.get("name", "")
 	var body := Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(380, 0) * EditorInterface.get_editor_scale()
-	var recommend_variant: bool = not best.is_empty() and best.get("verdict") == "win"
-	body.text = ("Flagsmith says '%s' wins (%d%% chance, lift %s).\n\nShip it to 100%% of players? This ends the experiment in Flagsmith and can't be undone."
-			% [best["key"], roundi(float(best["p_better"]) * 100.0), U.format_lift(float(best["lift"]))]) if recommend_variant \
-			else "No variant reached a 95% chance of being better.\n\nEnd the experiment and keep control for everyone?"
+	var recommend_variant: bool = decision.get("decision") == "variant"
+	var stats := ""
+	if not str(decision.get("variant", "")).is_empty():
+		stats = "%s: %d%% chance '%s' is better, lift %s.\n" % [decision["metric_name"], roundi(float(decision["p_better"]) * 100.0),
+				decision["variant"], U.format_lift(float(decision["lift"]))]
+	var ending := "\nThis ends the experiment in Flagsmith and can't be undone."
+	if recommend_variant:
+		body.text = stats + str(decision["reason"]) + "\n\nShip '%s' to 100%% of players?" % decision["variant"] + ending
+	else:
+		body.text = stats + str(decision.get("reason", "No results yet.")) + "\n\nEnd the experiment and keep control for everyone?" + ending
 	dialog.add_child(body)
-	dialog.ok_button_text = ("Ship %s" % best["key"]) if recommend_variant else "Keep control"
+	dialog.ok_button_text = ("Ship %s" % decision["variant"]) if recommend_variant else "Keep control"
 	dialog.confirmed.connect(func() -> void:
 		dialog.queue_free()
-		await _complete("variant" if recommend_variant else "control", str(best.get("key", ""))))
+		await _complete("variant" if recommend_variant else "control", str(decision.get("variant", ""))))
 	dialog.canceled.connect(dialog.queue_free)
 	EditorInterface.get_base_control().add_child(dialog)
 	dialog.popup_centered()

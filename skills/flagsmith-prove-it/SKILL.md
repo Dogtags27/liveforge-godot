@@ -191,8 +191,10 @@ later); never stop early because a result looks good. Then `state.py set phase=7
 ## Phase 8: decide and complete (gate `complete`)
 
 Primary metric: chance to win > 95 % → ship the variant; < 5 % → keep control; else
-inconclusive → recommend control (or keep running), said plainly. SRM p < 0.001 → don't decide,
-investigate. Show the summary, whether the CI crosses 0, guardrails, and the exact body:
+inconclusive → recommend control (or keep running), said plainly. Flagsmith's chance to win already
+follows each metric's `direction` (for a `down` metric it is the chance of a fall). So a guardrail
+at < 5 % very likely moved the wrong way: it vetoes a win → recommend control and name the
+trade-off. SRM p < 0.001 → don't decide, investigate. Show the summary, whether the CI crosses 0, guardrails, and the exact body:
 `{"rollout_decision":"variant","rollout_variant":$OPT}` or `{"rollout_decision":"control"}`.
 On yes, `approve complete "…"`, then:
 

@@ -11,9 +11,17 @@ func test_increase_metric_thresholds() -> void:
 	assert_eq(U.verdict(0.95, "increase")["verdict"], "inconclusive", "exactly 95% is not > 95%")
 
 
-func test_decrease_metric_flips_probability() -> void:
-	# chance_to_win = P(lift > 0); for a lower-is-better metric a 2% chance of going up is a win.
+func test_decrease_expectation_on_an_up_metric_flips_probability() -> void:
+	# On a higher-is-better metric chance_to_win = P(lift > 0), so expecting a decrease flips it.
 	var v := U.verdict(0.02, "decrease")
+	assert_almost_eq(float(v["p_better"]), 0.98, 1e-9)
+	assert_eq(v["verdict"], "win")
+
+
+func test_down_metric_chance_is_already_direction_adjusted() -> void:
+	# Flagsmith reports chance_to_win = P(lift < 0) for a lower-is-better metric
+	# (services.py: `chance_to_win = 1 - chance_to_win` when lower_is_better). It must not be flipped twice.
+	var v := U.verdict(0.98, "decrease", "down")
 	assert_almost_eq(float(v["p_better"]), 0.98, 1e-9)
 	assert_eq(v["verdict"], "win")
 
@@ -23,6 +31,64 @@ func test_guardrails_report_only_breaches() -> void:
 	assert_eq(U.verdict(0.40, "not_increase")["verdict"], "ok")
 	assert_eq(U.verdict(0.01, "not_decrease")["verdict"], "loss")
 	assert_true(U.verdict(0.5, "not_decrease")["guardrail"])
+
+
+func test_lower_is_better_guardrail_breach_is_not_inverted() -> void:
+	# room_1_time: direction "down", expected "not_increase". If the variant is very likely slower,
+	# Flagsmith reports chance_to_win ≈ 0 (little chance of being faster): that is a breach.
+	assert_eq(U.verdict(0.003, "not_increase", "down")["verdict"], "loss", "very likely slower → breached")
+	assert_eq(U.verdict(0.997, "not_increase", "down")["verdict"], "ok", "very likely faster → holds")
+	assert_eq(U.verdict(0.40, "not_increase", "down")["verdict"], "ok")
+
+
+const DEFS := [
+	{"metric": 2, "metric_name": "room_1_complete", "aggregation": "occurrence", "direction": "up", "expected_direction": "increase"},
+	{"metric": 3, "metric_name": "room_1_time", "aggregation": "mean", "direction": "down", "expected_direction": "not_increase"},
+	{"metric": 4, "metric_name": "quit_before_room_1", "aggregation": "occurrence", "direction": "down", "expected_direction": "not_increase"},
+]
+
+
+func _payload(primary_ctw: float, time_ctw: float, counts := [350, 350]) -> Dictionary:
+	var arms := {"control": {"n": counts[0], "sum": 300.0}, "b": {"n": counts[1], "sum": 340.0}}
+	var inf := func(ctw: float) -> Dictionary: return {"b": {"lift": 0.1, "ci_low": 0.05, "ci_high": 0.15, "chance_to_win": ctw}}
+	return {"srm_p_value": null, "metrics": [
+		{"metric_id": 3, "variants": arms, "inference": inf.call(time_ctw)},
+		{"metric_id": 2, "variants": arms, "inference": inf.call(primary_ctw)},
+		{"metric_id": 4, "variants": arms, "inference": inf.call(0.99)},
+	]}
+
+
+func test_decide_ships_a_clean_win() -> void:
+	var d := U.decide(DEFS, _payload(0.99, 0.6))
+	assert_eq(d["decision"], "variant")
+	assert_eq(d["variant"], "b")
+	assert_eq(d["metric_name"], "room_1_complete", "the primary metric decides, whatever the payload order")
+	assert_eq((d["breached"] as PackedStringArray).size(), 0)
+
+
+func test_decide_guardrail_vetoes_a_win() -> void:
+	var d := U.decide(DEFS, _payload(0.99, 0.01))
+	assert_eq(d["decision"], "control")
+	assert_eq(d["verdict"], "win")
+	assert_true((d["breached"] as PackedStringArray).has("room_1_time"))
+	assert_string_contains(str(d["reason"]), "guardrail room_1_time")
+
+
+func test_decide_inconclusive_and_loss_keep_control() -> void:
+	assert_eq(U.decide(DEFS, _payload(0.70, 0.6))["decision"], "control")
+	assert_eq(U.decide(DEFS, _payload(0.70, 0.6))["verdict"], "inconclusive")
+	assert_eq(U.decide(DEFS, _payload(0.02, 0.6))["verdict"], "loss")
+
+
+func test_decide_blocks_on_sample_ratio_mismatch() -> void:
+	var d := U.decide(DEFS, _payload(0.99, 0.6, [400, 300]))
+	assert_eq(d["decision"], "blocked")
+	assert_lt(float(d["srm_p"]), 0.001)
+
+
+func test_decide_collects_without_inference() -> void:
+	assert_eq(U.decide(DEFS, {"metrics": []})["decision"], "collecting")
+	assert_eq(U.decide(DEFS, {})["decision"], "collecting")
 
 
 func test_forced_variants_pin_and_unenroll() -> void:

@@ -26,7 +26,7 @@ def local_srm($v):
         + (if $i == null then "collecting data (needs >=50 identities and >=5 conversions per arm)"
            else "lift \($i.lift | pct), 95% CI [\($i.ci_low | pct), \($i.ci_high | pct)], chance to win \($i.chance_to_win | pct) => "
              + (if $i.chance_to_win > 0.95 then "WINNING"
-                elif $i.chance_to_win < 0.05 then "LOSING"
+                elif $i.chance_to_win < 0.05 then "LOSING (very likely worse; on a guardrail, a breach)"
                 else "INCONCLUSIVE" end)
              + (if $i.ci_low < 0 and $i.ci_high > 0 then " (CI crosses 0)" else "" end)
            end))

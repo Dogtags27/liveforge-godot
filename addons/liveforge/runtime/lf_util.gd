@@ -297,22 +297,18 @@ static func apply_forced_variants(flags: Dictionary, forced: Dictionary) -> void
 const WIN_THRESHOLD := 0.95
 const LOSS_THRESHOLD := 0.05
 
-## Interprets Flagsmith's `chance_to_win` (= P(lift > 0)) for a metric's expected direction.
-## Returns {p_better, verdict ("win" | "loss" | "inconclusive"), guardrail}.
-## For "decrease" metrics a negative lift is good; "not_increase"/"not_decrease" are guardrails,
-## where the verdict reports harm ("loss" = the guardrail was breached).
-static func verdict(chance_to_win: float, expected_direction: String) -> Dictionary:
-	var p_up := clampf(chance_to_win, 0.0, 1.0)
-	var p_better := p_up
-	var guardrail := false
-	match expected_direction:
-		"decrease":
-			p_better = 1.0 - p_up
-		"not_increase":
-			p_better = 1.0 - p_up
-			guardrail = true
-		"not_decrease":
-			guardrail = true
+## Interprets Flagsmith's `chance_to_win` for one metric of an experiment.
+## Flagsmith reports P(the variant is better), where "better" follows the metric's own `direction`:
+## for a "down" (lower-is-better) metric it is P(lift < 0) (api/experimentation/services.py); lift
+## itself stays raw. `expected_direction` is the experiment's expectation: "increase"/"decrease"
+## for the primary metric, "not_increase"/"not_decrease" for guardrails, where the verdict reports
+## harm ("loss" = breached, "ok" = holds).
+## Returns {p_better = P(moved the way the experiment wants), verdict, guardrail}.
+static func verdict(chance_to_win: float, expected_direction: String, metric_direction := "up") -> Dictionary:
+	var p_good := clampf(chance_to_win, 0.0, 1.0)
+	var p_up := 1.0 - p_good if metric_direction == "down" else p_good
+	var guardrail := expected_direction == "not_increase" or expected_direction == "not_decrease"
+	var p_better := 1.0 - p_up if expected_direction == "decrease" or expected_direction == "not_increase" else p_up
 	var v := "inconclusive"
 	if guardrail:
 		# A guardrail only "fails" when it is very likely worse; otherwise it holds.
@@ -322,6 +318,76 @@ static func verdict(chance_to_win: float, expected_direction: String) -> Diction
 	elif p_better < LOSS_THRESHOLD:
 		v = "loss"
 	return {"p_better": p_better, "verdict": v, "guardrail": guardrail}
+
+
+## Below this SRM p-value the split is broken and no decision is taken (Flagsmith's threshold).
+const SRM_ALERT_P := 0.001
+
+## The decision rule shared by the pre-registration, the Agent Skill and the editor's Ship winner:
+## - the primary metric (the first with expected "increase"/"decrease") decides;
+## - a guardrail that very likely moved the wrong way vetoes a win;
+## - a sample-ratio mismatch blocks any decision.
+## `definitions` = the experiment's `metrics`; `payload` = the results `payload`.
+## Returns {decision: "variant" | "control" | "blocked" | "collecting", variant, verdict, p_better,
+##          lift, metric_name, breached: PackedStringArray, srm_p (-1 if unknown), reason}.
+static func decide(definitions: Array, payload: Dictionary) -> Dictionary:
+	var out := {"decision": "collecting", "variant": "", "verdict": "", "p_better": 0.0, "lift": 0.0,
+			"metric_name": "", "breached": PackedStringArray(), "srm_p": -1.0, "reason": "Collecting data"}
+	var by_id := {}
+	var primary_id := -1
+	for d: Variant in definitions:
+		if d is Dictionary:
+			by_id[int(d.get("metric", -1))] = d
+			if primary_id < 0 and str(d.get("expected_direction", "")) in ["increase", "decrease"]:
+				primary_id = int(d.get("metric", -1))
+	var metrics: Variant = payload.get("metrics", [])
+	if not (metrics is Array) or metrics.is_empty():
+		return out
+	var counts := []
+	var first: Variant = (metrics[0] as Dictionary).get("variants", {}) if metrics[0] is Dictionary else {}
+	for key: String in (first if first is Dictionary else {}):
+		counts.append(int((first[key] as Dictionary).get("n", 0)))
+	var srm: Variant = payload.get("srm_p_value")
+	out["srm_p"] = float(srm) if srm != null else (srm_p_value(counts) if counts.size() >= 2 else -1.0)
+	var best := {}
+	var breached_names := PackedStringArray()
+	for m: Variant in metrics:
+		if not (m is Dictionary) or not (m.get("inference") is Dictionary):
+			continue
+		var d: Dictionary = by_id.get(int(m.get("metric_id", -1)), {})
+		for key: String in m["inference"]:
+			var inf: Variant = m["inference"][key]
+			if not (inf is Dictionary):
+				continue
+			var vd := verdict(float(inf["chance_to_win"]), str(d.get("expected_direction", "increase")), str(d.get("direction", "up")))
+			if vd["guardrail"]:
+				var guard_name := str(d.get("metric_name", "guardrail"))
+				if vd["verdict"] == "loss" and not breached_names.has(guard_name):
+					breached_names.append(guard_name)
+			elif int(m.get("metric_id", -1)) == primary_id and (best.is_empty() or float(vd["p_better"]) > float(best["p_better"])):
+				best = vd.merged({"key": key, "lift": float(inf["lift"]), "name": str(d.get("metric_name", "metric"))})
+	out["breached"] = breached_names
+	if best.is_empty():
+		return out
+	out.merge({"variant": best["key"], "verdict": best["verdict"], "p_better": best["p_better"],
+			"lift": best["lift"], "metric_name": best["name"]}, true)
+	var breached := ", ".join(breached_names)
+	if float(out["srm_p"]) >= 0.0 and float(out["srm_p"]) < SRM_ALERT_P:
+		out["decision"] = "blocked"
+		out["reason"] = "Sample-ratio mismatch (p = %.4f): the split is broken, so don't act on these results." % float(out["srm_p"])
+	elif best["verdict"] == "win" and not breached.is_empty():
+		out["decision"] = "control"
+		out["reason"] = "'%s' wins on %s, but guardrail %s was breached: keep control." % [best["key"], best["name"], breached]
+	elif best["verdict"] == "win":
+		out["decision"] = "variant"
+		out["reason"] = "'%s' wins on %s and no guardrail was breached: ship it." % [best["key"], best["name"]]
+	elif best["verdict"] == "loss":
+		out["decision"] = "control"
+		out["reason"] = "'%s' loses on %s: keep control." % [best["key"], best["name"]]
+	else:
+		out["decision"] = "control"
+		out["reason"] = "Inconclusive on %s: no variant reached a 95%% chance of being better. Keep control." % best["name"]
+	return out
 
 
 ## Sample-ratio-mismatch check: chi-square goodness-of-fit of observed identity counts against the
