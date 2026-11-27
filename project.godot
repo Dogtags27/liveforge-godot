@@ -13,6 +13,7 @@ config_version=5
 config/name="Liveforge"
 config/description="Open-source live-ops for Godot on self-hosted Flagsmith. Demo project: Patch Day."
 config/version="0.1.0"
+run/main_scene="res://demo/patch_day/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]

@@ -66,6 +66,8 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	# Keep syncing and delivering events even while the game pauses the tree.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
 	api_url = S.api_url()
 	environment_key = str(S.get_value(S.ENVIRONMENT_KEY))
@@ -113,6 +115,8 @@ func _ready() -> void:
 
 	var hot := OS.is_debug_build() and bool(S.get_value(S.HOT_RELOAD_IN_DEBUG))
 	_base_interval = float(S.get_value(S.DEV_REFRESH_INTERVAL if hot else S.REFRESH_INTERVAL))
+	if overrides.has("refresh"):
+		_base_interval = maxf(0.5, float(overrides["refresh"]))
 	_refresh_timer = _make_timer(_on_refresh_timer)
 	_debounce_timer = _make_timer(refresh)
 
@@ -486,7 +490,7 @@ func _load_view_as() -> Dictionary:
 
 ## Command-line overrides (after `--`), used by the headless bot crowd and CI:
 ## --liveforge-identity=ID --liveforge-trait=key=value --liveforge-api-url=URL
-## --liveforge-env-key=KEY --liveforge-no-cache
+## --liveforge-env-key=KEY --liveforge-no-cache --liveforge-refresh=SECONDS
 func _cmdline_overrides() -> Dictionary:
 	var out := {"traits": {}}
 	for arg: String in OS.get_cmdline_user_args():
@@ -498,6 +502,8 @@ func _cmdline_overrides() -> Dictionary:
 			out["api_url"] = arg.trim_prefix("--liveforge-api-url=")
 		elif arg.begins_with("--liveforge-env-key="):
 			out["environment_key"] = arg.trim_prefix("--liveforge-env-key=")
+		elif arg.begins_with("--liveforge-refresh="):
+			out["refresh"] = arg.trim_prefix("--liveforge-refresh=").to_float()
 		elif arg.begins_with("--liveforge-trait="):
 			var kv := arg.trim_prefix("--liveforge-trait=")
 			var eq := kv.find("=")
