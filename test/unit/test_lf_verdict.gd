@@ -25,6 +25,19 @@ func test_guardrails_report_only_breaches() -> void:
 	assert_true(U.verdict(0.5, "not_decrease")["guardrail"])
 
 
+func test_forced_variants_pin_and_unenroll() -> void:
+	var flags := U.parse_flags({"flags": [
+		{"feature": {"name": "onboarding_style", "type": "MULTIVARIATE"}, "enabled": true, "feature_state_value": "guided",
+			"variant": "control", "metadata": {"experiment": {"id": 3, "in_experiment": true}}},
+		{"feature": {"name": "boss_speed"}, "enabled": true, "feature_state_value": 140},
+	]})
+	U.apply_forced_variants(flags, {"onboarding_style": "learn_by_doing", "missing_flag": "x"})
+	assert_eq(flags["onboarding_style"]["variant"], "learn_by_doing")
+	assert_false(flags["onboarding_style"]["in_experiment"], "a forced variant can never record an exposure")
+	assert_false(flags.has("missing_flag"))
+	assert_eq(flags["boss_speed"]["value"], 140)
+
+
 func test_format_lift() -> void:
 	assert_eq(U.format_lift(0.124), "+12.4%")
 	assert_eq(U.format_lift(-0.05), "−5.0%")

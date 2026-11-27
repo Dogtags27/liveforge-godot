@@ -28,6 +28,10 @@ const CACHE_FILE := "user://liveforge/flags_cache.json"
 const IDENTITY_FILE := "user://liveforge/identity.cfg"
 ## Written into exported builds by the editor's export plugin (first-launch defaults).
 const BAKED_DEFAULTS_FILE := "res://liveforge_defaults.json"
+## Written by the dock's "View as" (editor runs only, never exported): play as a persona with
+## its traits and optional forced variants. Event tracking is OFF in preview so it can never
+## contaminate a real experiment.
+const VIEW_AS_FILE := "res://.godot/liveforge_view_as.json"
 ## Node metadata written by the inspector's "Bind to Flagsmith" button: {property: feature_name}.
 const BIND_META := &"_liveforge_bindings"
 const TRAIT_DEBOUNCE_SEC := 0.25
@@ -51,6 +55,8 @@ var _last_sync_ms := 0
 var _last_error := ""
 var _base_interval := 60.0
 var _use_cache := true
+var _preview_label := ""
+var _force_variants := {}
 var _http: HTTPRequest
 var _refresh_timer: Timer
 var _debounce_timer: Timer
@@ -68,10 +74,24 @@ func _ready() -> void:
 	if overrides.has("environment_key"):
 		environment_key = str(overrides["environment_key"])
 	_use_cache = not overrides.has("no_cache")
-	_identity = str(overrides["identity"]) if overrides.has("identity") else _load_or_create_identity()
+	var view_as := {} if overrides.has("identity") else _load_view_as()
+	if not view_as.is_empty():
+		_identity = str(view_as.get("identity", "persona-preview"))
+		_preview_label = str(view_as.get("name", "preview"))
+		var forced: Variant = view_as.get("force_variants", {})
+		_force_variants = forced if forced is Dictionary else {}
+		_use_cache = false
+	elif overrides.has("identity"):
+		_identity = str(overrides["identity"])
+	else:
+		_identity = _load_or_create_identity()
 	_collect_auto_traits()
 	for k: String in overrides.get("traits", {}):
 		_traits[k] = overrides["traits"][k]
+	var persona_traits: Variant = view_as.get("traits", {})
+	if persona_traits is Dictionary:
+		for k: String in persona_traits:
+			_traits[k] = persona_traits[k]
 	_dirty_traits = _traits.duplicate()
 
 	_http = HTTPRequest.new()
@@ -84,7 +104,7 @@ func _ready() -> void:
 	_events.name = "Events"
 	_events.events_url = api_url + "events"
 	_events.request_headers = U.headers(environment_key)
-	_events.enabled = bool(S.get_value(S.EVENTS_ENABLED)) and not environment_key.is_empty()
+	_events.enabled = bool(S.get_value(S.EVENTS_ENABLED)) and not environment_key.is_empty() and _preview_label.is_empty()
 	_events.flush_interval = float(S.get_value(S.FLUSH_INTERVAL))
 	_events.delivered.connect(events_delivered.emit)
 	_events.delivery_failed.connect(events_failed.emit)
@@ -99,6 +119,8 @@ func _ready() -> void:
 
 	if _use_cache:
 		_load_cache()
+	if not _preview_label.is_empty():
+		print("[Liveforge] Previewing as '%s' (identity %s). Event tracking is off." % [_preview_label, _identity])
 	if is_configured():
 		refresh()
 	else:
@@ -125,6 +147,11 @@ func is_live() -> bool:
 ## True once `flags_ready` has fired (live, cached or defaults). Await `flags_ready` only if false.
 func is_ready() -> bool:
 	return _ready_once
+
+
+## Name of the persona being previewed from the editor's "View as", or "" in normal runs.
+func preview_persona() -> String:
+	return _preview_label
 
 
 func is_enabled(feature: String, default := false) -> bool:
@@ -227,7 +254,7 @@ func get_status() -> Dictionary:
 	return {
 		"configured": is_configured(), "live": _fresh, "api_url": api_url, "identity": _identity,
 		"flags": _flags.size(), "last_sync_ms": _last_sync_ms, "last_error": _last_error,
-		"pending_events": _events.pending_count() if _events else 0,
+		"pending_events": _events.pending_count() if _events else 0, "preview": _preview_label,
 	}
 
 
@@ -240,7 +267,11 @@ func refresh() -> void:
 	_fetching = true
 	var headers := U.headers(environment_key)
 	var err: int
-	if _dirty_traits.is_empty():
+	if not _preview_label.is_empty():
+		# Previews use a transient identity: Flagsmith evaluates the traits but stores nothing.
+		var preview := {"identifier": _identity, "transient": true, "traits": U.traits_payload(_traits)}
+		err = _http.request(api_url + "identities/", headers, HTTPClient.METHOD_POST, JSON.stringify(preview))
+	elif _dirty_traits.is_empty():
 		err = _http.request(api_url + "identities/?identifier=" + _identity.uri_encode(), headers, HTTPClient.METHOD_GET)
 	else:
 		var body := {"identifier": _identity, "transient": false, "traits": U.traits_payload(_dirty_traits)}
@@ -278,6 +309,7 @@ func _on_flags_response(result: int, code: int, _headers: PackedStringArray, bod
 
 func _apply_flags(raw: Array) -> void:
 	var new_flags := U.parse_flags({"flags": raw})
+	U.apply_forced_variants(new_flags, _force_variants)
 	var old_flags := _flags
 	var changed := U.diff_flags(old_flags, new_flags)
 	_flags = new_flags
@@ -435,6 +467,13 @@ func _save_cache() -> void:
 	var f := FileAccess.open(CACHE_FILE, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"identity": _identity, "saved_ms": _last_sync_ms, "flags": _raw_flags}))
+
+
+func _load_view_as() -> Dictionary:
+	if not OS.has_feature("editor") or not FileAccess.file_exists(VIEW_AS_FILE):
+		return {}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(VIEW_AS_FILE))
+	return data if data is Dictionary else {}
 
 
 ## Command-line overrides (after `--`), used by the headless bot crowd and CI:

@@ -284,6 +284,15 @@ static func sanitize_feature_name(raw: String) -> String:
 	return out.trim_prefix("_").trim_suffix("_")
 
 
+## Preview-only: pin variants (e.g. {"onboarding_style": "learn_by_doing"}) and drop experiment
+## enrolment so a forced variant can never record an exposure. Mutates `flags` in place.
+static func apply_forced_variants(flags: Dictionary, forced: Dictionary) -> void:
+	for feature: String in forced:
+		if flags.has(feature):
+			flags[feature]["variant"] = str(forced[feature])
+			flags[feature]["in_experiment"] = false
+
+
 ## Flagsmith's thresholds: > 95% chance of being better is a win, < 5% a loss, otherwise inconclusive.
 const WIN_THRESHOLD := 0.95
 const LOSS_THRESHOLD := 0.05

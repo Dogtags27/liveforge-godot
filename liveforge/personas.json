@@ -1,0 +1,24 @@
+[
+	{
+		"name": "New mobile player",
+		"identity": "persona-new-mobile",
+		"traits": {"platform": "Android", "playtime_min": 0, "sessions": 1, "cohort": "preview"}
+	},
+	{
+		"name": "Veteran PC player",
+		"identity": "persona-veteran-pc",
+		"traits": {"platform": "Windows", "playtime_min": 900, "sessions": 40, "cohort": "preview"}
+	},
+	{
+		"name": "Preview onboarding: guided (control)",
+		"identity": "persona-onboarding-guided",
+		"traits": {"cohort": "preview"},
+		"force_variants": {"onboarding_style": "control"}
+	},
+	{
+		"name": "Preview onboarding: learn by doing",
+		"identity": "persona-onboarding-lbd",
+		"traits": {"cohort": "preview"},
+		"force_variants": {"onboarding_style": "learn_by_doing"}
+	}
+]

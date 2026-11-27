@@ -10,6 +10,13 @@ const CREDENTIALS_PATH := "res://stack/.liveforge/credentials.json"
 const EDITOR_IDENTITY := "liveforge-editor"
 const DEFAULT_ENVIRONMENT := "Development"
 const VALUE_PREVIEW_CHARS := 48
+const PERSONAS_PATH := "res://liveforge/personas.json"
+const VIEW_AS_FILE := "res://.godot/liveforge_view_as.json"
+## Starter personas written on first use (teams edit res://liveforge/personas.json).
+const DEFAULT_PERSONAS := [
+	{"name": "New mobile player", "identity": "persona-new-mobile", "traits": {"platform": "Android", "playtime_min": 0, "cohort": "preview"}},
+	{"name": "Veteran PC player", "identity": "persona-veteran-pc", "traits": {"platform": "Windows", "playtime_min": 900, "cohort": "preview"}},
+]
 
 enum Status { IDLE, BUSY, OK, WARN, ERROR }
 
@@ -27,6 +34,9 @@ var _footer: Label
 var _http: HTTPRequest
 var _flags := {}
 var _dashboard_url := ""
+var _persona_picker: OptionButton
+var _personas: Array = []
+var _persona: Dictionary = {}
 
 
 func _ready() -> void:
@@ -89,6 +99,20 @@ func _build_ui() -> void:
 	tabs.tab_changed.connect(func(i: int) -> void:
 		if tabs.get_tab_control(i) == _results_panel:
 			_results_panel.load_experiments(false))
+
+	var persona_row := HBoxContainer.new()
+	var view_as := Label.new()
+	view_as.text = "View as"
+	persona_row.add_child(view_as)
+	_persona_picker = OptionButton.new()
+	_persona_picker.size_flags_horizontal = SIZE_EXPAND_FILL
+	_persona_picker.tooltip_text = "See exactly what a kind of player gets. Flagsmith evaluates the persona's traits against your segments (transient identity: nothing is stored)."
+	_persona_picker.item_selected.connect(_on_persona_selected)
+	persona_row.add_child(_persona_picker)
+	persona_row.add_child(_make_button("Play as", "PlayScene", "Run the main scene as this persona (event tracking is off in previews).", _play_as_persona))
+	persona_row.add_child(_make_button("", "Edit", "Edit personas (res://liveforge/personas.json).", _edit_personas))
+	flags_tab.add_child(persona_row)
+	_load_personas()
 
 	_search = LineEdit.new()
 	_search.placeholder_text = "Filter flags…"
@@ -249,8 +273,15 @@ func _fetch() -> void:
 		return
 	_set_status(Status.BUSY, "Syncing…")
 	_http.cancel_request()
-	var err := _http.request(_api_url() + "identities/?identifier=" + EDITOR_IDENTITY,
-			U.headers(str(S.get_value(S.ENVIRONMENT_KEY))), HTTPClient.METHOD_GET)
+	var headers := U.headers(str(S.get_value(S.ENVIRONMENT_KEY)))
+	var err: int
+	if _persona.is_empty():
+		err = _http.request(_api_url() + "identities/?identifier=" + EDITOR_IDENTITY, headers, HTTPClient.METHOD_GET)
+	else:
+		var traits: Variant = _persona.get("traits", {})
+		var body := {"identifier": str(_persona.get("identity", "persona-preview")), "transient": true,
+				"traits": U.traits_payload(traits if traits is Dictionary else {})}
+		err = _http.request(_api_url() + "identities/", headers, HTTPClient.METHOD_POST, JSON.stringify(body))
 	if err != OK:
 		_set_status(Status.ERROR, "Request failed")
 
@@ -269,9 +300,62 @@ func _on_fetch_completed(result: int, code: int, _headers: PackedStringArray, bo
 		return
 	var payload: Variant = JSON.parse_string(body.get_string_from_utf8())
 	_flags = U.parse_flags(payload)
-	_save_snapshot(payload)
+	if _persona.is_empty():
+		_save_snapshot(payload)
+	else:
+		var forced: Variant = _persona.get("force_variants", {})
+		U.apply_forced_variants(_flags, forced if forced is Dictionary else {})
 	_set_status(Status.OK, "Connected")
 	_render()
+
+
+# --- View as player -------------------------------------------------------------------------------
+
+func _load_personas() -> void:
+	if not FileAccess.file_exists(PERSONAS_PATH):
+		DirAccess.make_dir_recursive_absolute(PERSONAS_PATH.get_base_dir())
+		var f := FileAccess.open(PERSONAS_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(DEFAULT_PERSONAS, "\t"))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PERSONAS_PATH))
+	_personas = parsed if parsed is Array else DEFAULT_PERSONAS.duplicate(true)
+	_persona_picker.clear()
+	_persona_picker.add_item("Default (editor identity)")
+	for p: Variant in _personas:
+		if p is Dictionary:
+			_persona_picker.add_item(str(p.get("name", p.get("identity", "persona"))))
+	# Restore the persona a previous session left selected.
+	var current: Variant = JSON.parse_string(FileAccess.get_file_as_string(VIEW_AS_FILE)) if FileAccess.file_exists(VIEW_AS_FILE) else null
+	if current is Dictionary:
+		for i in _personas.size():
+			if _personas[i] is Dictionary and _personas[i].get("identity") == current.get("identity"):
+				_persona = _personas[i]
+				_persona_picker.select(i + 1)
+
+
+func _on_persona_selected(index: int) -> void:
+	_persona = {} if index == 0 else (_personas[index - 1] as Dictionary)
+	if _persona.is_empty():
+		if FileAccess.file_exists(VIEW_AS_FILE):
+			DirAccess.remove_absolute(VIEW_AS_FILE)
+	else:
+		var f := FileAccess.open(VIEW_AS_FILE, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(_persona))
+	_fetch()
+
+
+func _play_as_persona() -> void:
+	if str(ProjectSettings.get_setting("application/run/main_scene", "")).is_empty():
+		_toast("set a main scene first (Project Settings › Application › Run).", EditorToaster.SEVERITY_WARNING)
+		return
+	if _persona.is_empty():
+		_toast("pick a persona in 'View as' first; Play runs as the default identity otherwise.", EditorToaster.SEVERITY_INFO)
+	EditorInterface.play_main_scene()
+
+
+func _edit_personas() -> void:
+	OS.shell_open(ProjectSettings.globalize_path(PERSONAS_PATH))
 
 
 ## The export plugin bakes this snapshot into builds as first-launch defaults (see lf_export_plugin.gd).
@@ -317,4 +401,5 @@ func _render() -> void:
 	else:
 		_empty.visible = false
 		_tree.visible = true
-	_footer.text = "%d of %d flags · synced %s · as identity '%s'" % [shown, _flags.size(), Time.get_time_string_from_system(), EDITOR_IDENTITY]
+	var who := "persona '%s'" % _persona.get("name", "") if not _persona.is_empty() else "identity '%s'" % EDITOR_IDENTITY
+	_footer.text = "%d of %d flags · synced %s · as %s" % [shown, _flags.size(), Time.get_time_string_from_system(), who]
