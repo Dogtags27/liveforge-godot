@@ -7,6 +7,7 @@ const S := preload("runtime/lf_settings.gd")
 const Dock := preload("editor/lf_dock.gd")
 const Admin := preload("editor/lf_admin.gd")
 const Inspector := preload("editor/lf_inspector.gd")
+const ExportGuard := preload("editor/lf_export_plugin.gd")
 const AUTOLOAD_NAME := "Liveforge"
 const AUTOLOAD_PATH := "res://addons/liveforge/runtime/liveforge.gd"
 ## EditorDock.DockSlot.DOCK_SLOT_RIGHT_UL (verified against Godot 4.7.2's ClassDB).
@@ -16,6 +17,7 @@ var _dock: Control
 var _dock_host: Node
 var _admin: Node
 var _inspector: EditorInspectorPlugin
+var _export_guard: EditorExportPlugin
 
 
 func _enable_plugin() -> void:
@@ -36,6 +38,8 @@ func _enter_tree() -> void:
 	_inspector.undo_redo = get_undo_redo()
 	_inspector.admin = _admin
 	add_inspector_plugin(_inspector)
+	_export_guard = ExportGuard.new()
+	add_export_plugin(_export_guard)
 	_dock = Dock.new()
 	_dock.name = "Liveforge"
 	_dock.admin = _admin
@@ -46,6 +50,9 @@ func _exit_tree() -> void:
 	if _inspector:
 		remove_inspector_plugin(_inspector)
 		_inspector = null
+	if _export_guard:
+		remove_export_plugin(_export_guard)
+		_export_guard = null
 	_remove_dock()
 	if _admin:
 		_admin.queue_free()

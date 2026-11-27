@@ -267,9 +267,20 @@ func _on_fetch_completed(result: int, code: int, _headers: PackedStringArray, bo
 	if code < 200 or code >= 300:
 		_set_status(Status.ERROR, "HTTP %d" % code)
 		return
-	_flags = U.parse_flags(JSON.parse_string(body.get_string_from_utf8()))
+	var payload: Variant = JSON.parse_string(body.get_string_from_utf8())
+	_flags = U.parse_flags(payload)
+	_save_snapshot(payload)
 	_set_status(Status.OK, "Connected")
 	_render()
+
+
+## The export plugin bakes this snapshot into builds as first-launch defaults (see lf_export_plugin.gd).
+func _save_snapshot(payload: Variant) -> void:
+	if not (payload is Dictionary) or not (payload.get("flags") is Array):
+		return
+	var f := FileAccess.open("res://.godot/liveforge_flags_snapshot.json", FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"flags": payload["flags"], "saved_from": EDITOR_IDENTITY}))
 
 
 func _render() -> void:

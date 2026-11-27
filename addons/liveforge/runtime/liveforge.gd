@@ -26,6 +26,8 @@ const EventQueue := preload("res://addons/liveforge/runtime/lf_events.gd")
 const DATA_DIR := "user://liveforge"
 const CACHE_FILE := "user://liveforge/flags_cache.json"
 const IDENTITY_FILE := "user://liveforge/identity.cfg"
+## Written into exported builds by the editor's export plugin (first-launch defaults).
+const BAKED_DEFAULTS_FILE := "res://liveforge_defaults.json"
 ## Node metadata written by the inspector's "Bind to Flagsmith" button: {property: feature_name}.
 const BIND_META := &"_liveforge_bindings"
 const TRAIT_DEBOUNCE_SEC := 0.25
@@ -414,13 +416,18 @@ func _collect_auto_traits() -> void:
 	_traits["debug_build"] = OS.is_debug_build()
 
 
+## Last session's flags for this identity, else the defaults snapshot baked in at export time.
 func _load_cache() -> void:
-	if not FileAccess.file_exists(CACHE_FILE):
-		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(CACHE_FILE))
-	if data is Dictionary and str(data.get("identity", "")) == _identity and data.get("flags") is Array:
-		_raw_flags = data["flags"]
-		_flags = U.parse_flags({"flags": _raw_flags})
+	if FileAccess.file_exists(CACHE_FILE):
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(CACHE_FILE))
+		if data is Dictionary and str(data.get("identity", "")) == _identity and data.get("flags") is Array:
+			_raw_flags = data["flags"]
+			_flags = U.parse_flags({"flags": _raw_flags})
+			return
+	if FileAccess.file_exists(BAKED_DEFAULTS_FILE):
+		var baked: Variant = JSON.parse_string(FileAccess.get_file_as_string(BAKED_DEFAULTS_FILE))
+		if baked is Dictionary and baked.get("flags") is Array:
+			_flags = U.parse_flags(baked)
 
 
 func _save_cache() -> void:
