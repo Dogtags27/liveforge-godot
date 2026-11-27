@@ -133,7 +133,9 @@ EOF
 python "$S/scripts/state.py" set metric_id=$MID experiment_id=$XID phase=3
 ```
 
-`enabled:false` keeps the rollout dark until `start` (what the dashboard wizard does).
+`enabled:false` keeps the rollout dark until `start` (what the dashboard wizard does). Never use
+`true` here, even though Flagsmith's coding-agent docs show it: an enabled rollout serves the variant
+as soon as the experiment is created, before `start`.
 
 ## Phase 4: wire the code
 

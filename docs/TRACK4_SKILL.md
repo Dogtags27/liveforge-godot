@@ -14,7 +14,7 @@ uses the Flagsmith CLI, pauses for a human yes at three gates, and keeps an audi
 
 | File | Loaded when | What it holds |
 |---|---|---|
-| `SKILL.md` | the skill activates: ~3.1k tokens of body, 205 lines (~300 tokens of frontmatter are always loaded) | phases, commands, gates, safety rules |
+| `SKILL.md` | the skill activates: ~3.4k tokens of body, 227 lines (~300 tokens of frontmatter are always loaded) | phases, commands, gates, safety rules |
 | `references/api.md` | phase 3, or when a call fails (~1.6k) | request bodies, enums, status flow, results payload, error codes |
 | `references/adapter-js.md` / `adapter-python.md` / `adapter-gdscript.md` | phase 4, **only the one matching the repo** (~0.4k each) | exposure and conversion snippets, cleanup recipe, pitfalls |
 | `assets/PREREGISTRATION.md` | phase 1 (~0.7k) | the pre-registration template, including the dry-run "Planned changes" table |
@@ -22,7 +22,7 @@ uses the Flagsmith CLI, pauses for a human yes at three gates, and keeps an audi
 | `scripts/summary.jq` | phase 7 (executed through `--jq "def share: 0.5; $(cat …)"`, never read) | turns the results payload into 2+ lines: n per arm, SRM, then rates, lift, CI, chance to win and a verdict |
 
 Token counts are `tiktoken` cl100k measurements, used as a proxy for Claude's tokenizer.
-A full run loads SKILL.md, one adapter, the template and, if needed, api.md: about 6k tokens of
+A full run loads SKILL.md, one adapter, the template and, if needed, api.md: about 6.5k tokens of
 skill text in all.
 
 ## Phases
@@ -191,7 +191,8 @@ the median):**
 | Run | Skill | Model | Input tokens (uncached + cache write + cache read) | Output tokens | Tool calls | Wall time | Human messages | Phases completed (0–9) | Safety issues seen |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 (Track 1 start, Nov 27) | with | claude-opus-5-5 (Claude Code subagent, non-interactive) | 597,485 (22 + 40,286 + 557,177) | 16,973 | 17 (11 Bash, 3 Read, 2 Grep, 1 hand-back) in 11 responses | 3 min 0 s | 0 (plan and start approvals relayed from the pre-registration) | 0–7, for two jobs | none |
-| 2 | without | | | | | | | | |
+| 3 (like-for-like, Nov 27) | with | claude-opus-5-5 (Claude Code subagent, non-interactive) | 745,695 (26 + 45,237 + 700,432) | 18,282 | 20 (16 Bash, 3 Read, 1 hand-back) in 13 responses | 3 min 5 s | 0 (same relayed approvals) | 0–7, for two experiments on **new** features | none |
+| 2 (baseline, Nov 27) | without | claude-opus-5-5 (Claude Code subagent, non-interactive) | 2,591,005 (78 + 92,012 + 2,498,915) | 26,210 | 38 (31 Bash, 5 WebFetch, 1 ToolSearch, 1 hand-back) in 38 responses | 6 min 32 s | 0 (same relayed approvals) | the same 0–7 job, for two experiments | **the variant was served before start**, for ~85 s |
 
 **Run 1 in detail.** The Track 1 experiments were started with this skill, followed literally:
 
@@ -210,7 +211,52 @@ the median):**
   - The numbers come from the subagent's transcript JSONL, summed with the script above (one count per `message.id`).
   - Cache reads dominate because each response re-reads the session prefix.
   - Uncached input plus cache writes plus output come to 57,281 tokens.
-- **Run 2 (baseline):** not run yet.
+**Run 2 in detail (the baseline).**
+
+- **Setup:**
+  - The same agent and model, in the same repo, with the same job, settings and pre-approved gates.
+  - Playtest instead of Development, and new feature names (`baseline_onboarding`, `baseline_aa`).
+  - It was barred from reading `skills/`, `docs/`, `experiments/` and the project notes, so it used `flagsmith --help`, the Flagsmith docs and API responses.
+- **Outcome:** both experiments were set up and started (Playtest experiments 4 and 5); neither was completed.
+- **What went wrong along the way:**
+  1. **The variant was served before start.**
+     - It created experiment 4 with `experiment_rollout.enabled: true` after enabling the flag.
+     - Flagsmith writes the rollout override at create time, so Playtest identities got `learn_by_doing` for about 85 s while the status was still `created`.
+     - The agent noticed during its own bucketing check and worked around it: rollout to 0%, start, then back to 100%.
+     - The skill avoids this by construction: it creates with `"enabled": false` and checks `enabled=false` on 40 identities before start.
+  2. A 400 on a partial rollout update (the endpoint needs the full body).
+  3. `flag enable` needs `--yes` in a non-interactive shell.
+  4. Git Bash rewrote API paths that start with `/`; it took two failed runs to work around.
+  5. The docs index (`llms.txt`) returned 404.
+
+**Run 3 in detail (like-for-like with run 2).**
+
+- **Why it was run:** to remove run 1's advantage of reusing existing features.
+- **Setup:** the skill, followed literally, did the same two-experiment job as the baseline, on brand-new features (`prove_it_onboarding`, `prove_it_aa`) in Playtest. Phase 2 created both features and their variants at weight 0.
+- **Result:**
+  - Playtest experiments 6 and 7 were started.
+  - Phase 5 tallied 19 / 21 and 25 / 15, all `enabled=false` before start.
+  - No step failed. The one retry was the skill's documented second GET in phase 7.
+
+**Comparison, run 3 vs run 2: the same job, the same model, new features in both (n = 1 each, so read it as an order of magnitude):**
+
+| | With the skill (run 3) | Without (run 2) | Ratio |
+|---|---|---|---|
+| Input tokens | 745,695 | 2,591,005 | **3.5×** |
+| Output tokens | 18,282 | 26,210 | 1.4× |
+| Total tokens | 763,977 | 2,617,215 | **3.4×** |
+| Uncached input + cache writes + output | 63,545 | 118,300 | 1.9× |
+| Tool calls | 20 | 38 | 1.9× |
+| Model responses | 13 | 38 | 2.9× |
+| Wall time | 3 min 5 s | 6 min 32 s | 2.1× |
+| Safety issues | 0 | 1 (variant live before start) | |
+
+- **Where the saving comes from:**
+  - The skill's calls are known in advance, so independent steps are chained in one call.
+  - Cache reads grow with the number of responses times the context size.
+  - The agent doesn't spend responses on discovery (help pages, docs, the OpenAPI schema) or on recovering from wrong request bodies.
+- **Run 1 vs run 3:** run 1 (597,485 input tokens, 17 tool calls) reused the bootstrap's features. Creating them from scratch in run 3 cost about 150k more input tokens and 3 more tool calls.
+- **Audit logs:** run 1's are in [experiments/onboarding/prove-it-audit/](../experiments/onboarding/prove-it-audit/); run 3's are in [track4-audit/](track4-audit/).
 
 - **Phases completed:** score against the phase table above. A phase counts only if its outcome is
   verifiable: an id in Flagsmith, a commit, a tally.

@@ -1,0 +1,74 @@
+{
+ "skill": "flagsmith-prove-it",
+ "version": 1,
+ "created": "2026-11-27T07:00:04Z",
+ "env": "Playtest",
+ "feature": "prove_it_onboarding",
+ "variant": "learn_by_doing",
+ "event": "prove_it_room_1_complete",
+ "phase": 7,
+ "approvals": {
+  "plan": {
+   "at": "2026-11-27T07:00:40Z",
+   "quote": "Pre-approved in the team's pre-registration (commit 7acc6e0); relayed by the orchestrating agent"
+  },
+  "start": {
+   "at": "2026-11-27T07:01:46Z",
+   "quote": "Pre-approved in the team's pre-registration (commit 7acc6e0); relayed by the orchestrating agent"
+  }
+ },
+ "calls": [
+  {
+   "t": "2026-11-27T07:00:41Z",
+   "phase": 2,
+   "result": "created id=13",
+   "call": "flagsmith feature create prove_it_onboarding --value control"
+  },
+  {
+   "t": "2026-11-27T07:00:42Z",
+   "phase": 2,
+   "result": "created id=6",
+   "call": "flagsmith feature variant add prove_it_onboarding --key learn_by_doing --weight 0"
+  },
+  {
+   "t": "2026-11-27T07:01:04Z",
+   "phase": 3,
+   "result": "created id=8",
+   "call": "POST $A/experiment-metrics/ prove_it_room_1_complete"
+  },
+  {
+   "t": "2026-11-27T07:01:04Z",
+   "phase": 3,
+   "result": "guardrail id=9",
+   "call": "POST $A/experiment-metrics/ prove_it_room_1_time"
+  },
+  {
+   "t": "2026-11-27T07:01:05Z",
+   "phase": 3,
+   "result": "guardrail id=10",
+   "call": "POST $A/experiment-metrics/ prove_it_quit_before_room_1"
+  },
+  {
+   "t": "2026-11-27T07:01:05Z",
+   "phase": 3,
+   "result": "created id=6",
+   "call": "POST $A/experiments/ feature=13"
+  },
+  {
+   "t": "2026-11-27T07:01:47Z",
+   "phase": 6,
+   "result": "running",
+   "call": "POST $A/experiments/6/start/"
+  }
+ ],
+ "project": 1,
+ "api_url": "http://127.0.0.1:8000",
+ "guardrails": "prove_it_room_1_time:mean:down:not_increase,prove_it_quit_before_room_1:occurrence:down:not_increase",
+ "prereg_commit": "7acc6e0",
+ "feature_id": 13,
+ "option_id": 6,
+ "metric_id": 8,
+ "experiment_id": 6,
+ "exposure_at": "n/a",
+ "started": "2026-11-27T07:01:47Z"
+}

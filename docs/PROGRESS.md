@@ -47,7 +47,15 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
   - Fixed in `3d6a4d5`, with tests.
   - It added `U.decide` (primary + guardrail veto + SRM block), which Ship winner now uses.
 - **Flagsmith semantics noted:** Mean counts exposed identities without the event as 0.
-- **Track 4 baseline:** a run of the same job without the skill is in progress (Playtest).
+- **Track 4 measured, like-for-like** (new features in Playtest, same model):
+  - with the skill: 764k tokens, 20 tool calls, 3:05;
+  - without it: 2.62M tokens, 38 tool calls, 6:32.
+  - The no-skill run created its experiment with `experiment_rollout.enabled: true`, as Flagsmith's coding-agent docs show, and served the variant for about 85 s before start ([draft issue](upstream-issue-rollout.md)).
+- **Liveforge fix:** `variant()` now serves nothing for a disabled flag.
+- **Live event in Patch Day:**
+  - the event name shows on the title screen, and the banner after room 1;
+  - verified on both sides of the `local_day` boundary.
+- **Playtest leftovers:** experiments 4 and 5 (baseline) and 6 and 7 (run 3) are left running; they get no traffic.
 
 ### Fri Nov 27
 - **Stage 1 done:** stack, runtime, dock and tests. Smoke test PASS; CI green on GitHub.

@@ -1,0 +1,55 @@
+{
+ "skill": "flagsmith-prove-it",
+ "version": 1,
+ "created": "2026-11-27T07:00:19Z",
+ "env": "Playtest",
+ "feature": "prove_it_aa",
+ "variant": "b",
+ "event": "prove_it_room_1_complete",
+ "phase": 7,
+ "approvals": {
+  "plan": {
+   "at": "2026-11-27T07:01:05Z",
+   "quote": "Pre-approved in the team's pre-registration (commit 7acc6e0); relayed by the orchestrating agent"
+  },
+  "start": {
+   "at": "2026-11-27T07:02:01Z",
+   "quote": "Pre-approved in the team's pre-registration (commit 7acc6e0); relayed by the orchestrating agent"
+  }
+ },
+ "calls": [
+  {
+   "t": "2026-11-27T07:01:07Z",
+   "phase": 2,
+   "result": "created id=14",
+   "call": "flagsmith feature create prove_it_aa --value control"
+  },
+  {
+   "t": "2026-11-27T07:01:08Z",
+   "phase": 2,
+   "result": "created id=7",
+   "call": "flagsmith feature variant add prove_it_aa --key b --weight 0"
+  },
+  {
+   "t": "2026-11-27T07:01:26Z",
+   "phase": 3,
+   "result": "created id=7",
+   "call": "POST $A/experiments/ feature=14"
+  },
+  {
+   "t": "2026-11-27T07:02:02Z",
+   "phase": 6,
+   "result": "running",
+   "call": "POST $A/experiments/7/start/"
+  }
+ ],
+ "project": 1,
+ "api_url": "http://127.0.0.1:8000",
+ "prereg_commit": "7acc6e0",
+ "feature_id": 14,
+ "option_id": 7,
+ "metric_id": 8,
+ "experiment_id": 7,
+ "exposure_at": "n/a",
+ "started": "2026-11-27T07:02:02Z"
+}

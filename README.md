@@ -88,7 +88,8 @@ Updated as we build; only verified items are ticked.
 - [x] ***Patch Day*** demo game: title, room 1 with a boss, results screen. Kenney CC0 art.
 - [x] **Variant-blind bot crowd:** headless Godot players with committed behaviour profiles. They never read flags; they only read on-screen text.
 - [x] **Track 1 experiment run:** pre-registered, A/A on the same traffic, guardrails, and the decision rule applied ([analysis](experiments/onboarding/ANALYSIS.md)).
-- [x] **`flagsmith-prove-it` Agent Skill:** rehearsed end to end, then used to start the real experiment. The token count is measured from the transcript ([TRACK4_SKILL.md](docs/TRACK4_SKILL.md)).
+- [x] **`flagsmith-prove-it` Agent Skill:** rehearsed end to end, then used to start the real experiment.
+  - **Same job, same model:** 3.4× fewer tokens than without the skill (764k vs 2.62M), with no variant served before start ([TRACK4_SKILL.md](docs/TRACK4_SKILL.md)).
 - [ ] Public web build for human players (needs hosting)
 
 ## Quickstart

@@ -128,7 +128,15 @@ Liveforge — open-source live-ops for Godot, on self-hosted Flagsmith
 >   - It also started the real Track 1 experiment and its A/A check (phases 0–7, both jobs), followed literally with no failed step.
 
 **[Track 4] Token count for the demo run**
-> ⟨total⟩ tokens (⟨input⟩ in / ⟨output⟩ out, ⟨k⟩ tool calls, ⟨t⟩ min), compared with ⟨baseline⟩ tokens for the same job by the same agent without the skill. Details are in `docs/TRACK4_SKILL.md`.
+> - **The demo run** (starting the real Track 1 experiment and its A/A check, phases 0–7):
+>   - **614,458 tokens:** 597,485 input (557,177 of them cache reads) and 16,973 output.
+>   - 17 tool calls in 3 min.
+>   - Claude Code with `claude-opus-5-5`, measured from the session transcript.
+> - **Like-for-like on fresh features:**
+>   - With the skill: 763,977 tokens, 20 tool calls, 3 min 5 s.
+>   - The same agent and job without the skill: 2,617,215 tokens, 38 tool calls, 6 min 32 s. That is 3.4× more tokens.
+>   - The no-skill run also served the variant before the experiment started.
+> - **Details:** `docs/TRACK4_SKILL.md` (one run each, so read it as an order of magnitude).
 
 ---
 
