@@ -5,11 +5,14 @@ extends CanvasLayer
 signal start_requested
 
 const C := preload("res://demo/patch_day/pd_const.gd")
+const LiveEvent := preload("res://demo/patch_day/live_event.gd")
 
 var _t := 0.0
 var _press: Label
 var _art: Control
 var _confirm_was_down := true
+var _event_ribbon: PanelContainer
+var _event_label: Label
 
 
 func _ready() -> void:
@@ -46,7 +49,34 @@ func _ready() -> void:
 	credit.size = Vector2(C.BASE_SIZE.x, 14)
 	credit.position = Vector2(0, C.BASE_SIZE.y - 20)
 	add_child(credit)
+
+	# Live event ribbon: its name only (see live_event.gd). Updates live when Flagsmith changes.
+	_event_ribbon = PanelContainer.new()
+	_event_ribbon.add_theme_stylebox_override("panel", C.panel_style(C.GOLD, C.INK, 2, 4, Vector4(10, 3, 10, 3)))
+	_event_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_event_label = C.label("", 12, C.INK)
+	_event_ribbon.add_child(_event_label)
+	_event_ribbon.visible = false
+	add_child(_event_ribbon)
+	Liveforge.flags_ready.connect(_refresh_event)
+	Liveforge.flags_updated.connect(_on_flags_updated)
+	_refresh_event()
 	_confirm_was_down = Input.is_action_pressed(C.A_CONFIRM)
+
+
+func _on_flags_updated(changed: PackedStringArray) -> void:
+	if changed.has(LiveEvent.FEATURE):
+		_refresh_event()
+
+
+func _refresh_event() -> void:
+	var event := LiveEvent.current()
+	_event_ribbon.visible = not event.is_empty()
+	if event.is_empty():
+		return
+	_event_label.text = "LIVE EVENT  ·  %s" % event["title"]
+	_event_ribbon.reset_size()
+	_event_ribbon.position = Vector2(roundf((C.BASE_SIZE.x - _event_ribbon.size.x) * 0.5), 56)
 
 
 func _process(delta: float) -> void:

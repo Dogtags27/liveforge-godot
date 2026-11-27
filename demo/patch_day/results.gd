@@ -4,6 +4,7 @@ extends CanvasLayer
 signal again_requested
 
 const C := preload("res://demo/patch_day/pd_const.gd")
+const LiveEvent := preload("res://demo/patch_day/live_event.gd")
 
 var seconds := 0.0
 var deaths := 0
@@ -32,6 +33,14 @@ func _ready() -> void:
 	var stats := C.label("Time  %d:%04.1f      Deaths  %d" % [m, fmod(seconds, 60.0), deaths], 14, C.SAND_LIGHT)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(stats)
+	var event := LiveEvent.current()
+	if not event.is_empty():
+		var line := "LIVE EVENT  ·  %s" % event["title"]
+		if not str(event["banner"]).is_empty():
+			line += "\n" + str(event["banner"])
+		var ev := C.label(line, 12, C.GOLD, 4)
+		ev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(ev)
 	var thanks := C.label("Thanks for playing Patch Day.\nThe boss's speed, your speed and the dash are tuned live\nfrom a self-hosted Flagsmith with Liveforge.", 10, C.STONE_LIGHT)
 	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(thanks)
