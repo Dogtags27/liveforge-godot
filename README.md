@@ -62,6 +62,10 @@ Updated as we build; only verified items are ticked.
 - [x] **Export guard:** a file containing the admin key is left out of the build and the export fails. First-launch defaults are baked into the build.
 - [x] **Typed codegen:** `Flags.player_speed()` and friends, generated from the real project.
 - [x] **SDK-only public edge** for web builds: only identities, flags and events are reachable; admin and dashboard return 404 (verified).
+- [x] **Live events at each player's local midnight, with no scheduler:**
+  - the runtime sends a `local_day` trait, and a Flagsmith segment matches a range of days;
+  - verified: Friday off, Saturday on with JSON content, Monday off;
+  - personas preview both sides of the boundary.
 - [x] Debug overlay (F10) and a preview badge.
 - [x] **27 unit tests / 723 asserts** on Godot 4.7.2 (GUT), a real compile check of every script, and CI.
 - [ ] *Patch Day* demo game · variant-blind bot crowd · Track 1 experiment
@@ -136,7 +140,13 @@ Design choices:
 ## Verification
 
 - **Unit tests:** `tools/check.ps1` / `tools/check.sh` run the Godot import, GUT (13 tests, 659 asserts) and Python syntax checks. CI runs the same on every push.
-- **End to end:** `tools/smoke.ps1` runs headless Godot against the live stack and asserts live flags plus an accepted event batch.
+- **End to end:** `tools/smoke.ps1` / `tools/smoke.sh` run headless Godot against the live stack and assert live flags plus an accepted event batch.
+- **End to end in CI, on every push.** The `e2e` job:
+  - starts the real self-hosted Flagsmith stack in GitHub Actions;
+  - waits for the bootstrap;
+  - runs the smoke test;
+  - checks that the public SDK edge serves SDK calls and returns 404 for admin and dashboard requests.
+- **Admin API:** `tools/admin_probe.ps1` creates a feature, sets a live value, reads it back through the SDK, then generates typed accessors from the real project and compiles them.
 
 ## For judges
 
