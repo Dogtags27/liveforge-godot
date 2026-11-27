@@ -1,0 +1,121 @@
+{
+  "experiment": {
+    "id": 3,
+    "name": "A/A check (same traffic as onboarding)",
+    "hypothesis": "A/A: both arms identical by construction; expect no difference and a healthy split.",
+    "status": "running",
+    "started_at": "2026-11-27T06:36:32.765360Z",
+    "ended_at": null,
+    "metrics": [
+      {
+        "id": 5,
+        "metric": 2,
+        "metric_name": "room_1_complete",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "expected_direction": "increase",
+        "created_at": "2026-11-27T06:35:38.154266Z"
+      }
+    ]
+  },
+  "environment": "Development",
+  "flagsmith_results": {
+    "as_of": "2026-11-27T06:43:55.980801Z",
+    "last_error_at": null,
+    "refresh_requested_at": "2026-11-27T06:43:55.946846Z",
+    "payload": {
+      "metrics": [
+        {
+          "variants": {
+            "b": {
+              "n": 336,
+              "sum": 315.0,
+              "sum_squares": 315.0
+            },
+            "control": {
+              "n": 352,
+              "sum": 326.0,
+              "sum_squares": 326.0
+            }
+          },
+          "inference": {
+            "b": {
+              "lift": 0.012269938650306737,
+              "ci_low": -0.028690484184261362,
+              "ci_high": 0.05323036148487484,
+              "chance_to_win": 0.721438068010245
+            }
+          },
+          "metric_id": 2,
+          "conversions_timeseries": {
+            "points": [
+              {
+                "bucket": "2026-11-27T06:00:00+00:00",
+                "converted_identities": {
+                  "b": 315,
+                  "control": 326
+                }
+              }
+            ],
+            "granularity": "hour"
+          }
+        }
+      ],
+      "srm_p_value": null,
+      "exposures_timeseries": {
+        "points": [
+          {
+            "bucket": "2026-11-27T06:00:00+00:00",
+            "new_identities": {
+              "b": 336,
+              "control": 352
+            }
+          }
+        ],
+        "granularity": "hour"
+      }
+    },
+    "is_final": false
+  },
+  "derived_by_liveforge": {
+    "metrics": [
+      {
+        "metric_id": 2,
+        "name": "room_1_complete",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "expected_direction": "increase",
+        "arms": {
+          "b": {
+            "n": 336,
+            "mean": 0.9375
+          },
+          "control": {
+            "n": 352,
+            "mean": 0.9261363636363636
+          }
+        },
+        "primary": {
+          "variant": "b",
+          "p_expected_direction": 0.721438068010245,
+          "verdict": "inconclusive"
+        },
+        "lift": 0.012269938650306737,
+        "ci_low": -0.028690484184261362,
+        "ci_high": 0.05323036148487484,
+        "ci_crosses_zero": true,
+        "p_lift_positive": 0.721438068010245
+      }
+    ],
+    "srm": {
+      "p": 0.5418655957872518,
+      "source": "computed locally (chi-square vs 50/50)",
+      "counts": {
+        "b": 336,
+        "control": 352
+      }
+    },
+    "decision": "keep control (inconclusive)",
+    "guardrails_breached": []
+  }
+}

@@ -94,7 +94,7 @@ try {
     }
 
     # Python syntax check (bytecode goes to a temp dir, not __pycache__ in the repo).
-    $pyDirs = @('stack', 'tools', 'bots', 'skills') | ForEach-Object { Join-Path $repo $_ } | Where-Object { Test-Path -LiteralPath $_ }
+    $pyDirs = @('stack', 'tools', 'bots', 'skills', 'experiments') | ForEach-Object { Join-Path $repo $_ } | Where-Object { Test-Path -LiteralPath $_ }
     $pyFiles = @()
     if ($pyDirs) {
         $pyFiles = @(Get-ChildItem -LiteralPath $pyDirs -Recurse -File -Filter '*.py' |
@@ -113,7 +113,7 @@ try {
         }
     } else {
         Write-Host ''
-        Write-Host '==> Python syntax: no .py files under stack/, tools/, bots/, skills/ (skipped)'
+        Write-Host '==> Python syntax: no .py files under stack/, tools/, bots/, skills/, experiments/ (skipped)'
     }
 } finally {
     Pop-Location

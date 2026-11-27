@@ -1,0 +1,239 @@
+{
+  "experiment": {
+    "id": 2,
+    "name": "Onboarding: learn by doing vs guided",
+    "hypothesis": "Replacing the guided tutorial screen with learn-by-doing contextual prompts will raise room-1 completion by at least 10 percentage points within the first 36 hours of traffic.",
+    "status": "running",
+    "started_at": "2026-11-27T06:36:31.046176Z",
+    "ended_at": null,
+    "metrics": [
+      {
+        "id": 2,
+        "metric": 2,
+        "metric_name": "room_1_complete",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "expected_direction": "increase",
+        "created_at": "2026-11-27T06:35:18.226253Z"
+      },
+      {
+        "id": 3,
+        "metric": 3,
+        "metric_name": "room_1_time",
+        "aggregation": "mean",
+        "direction": "down",
+        "expected_direction": "not_increase",
+        "created_at": "2026-11-27T06:35:18.226265Z"
+      },
+      {
+        "id": 4,
+        "metric": 4,
+        "metric_name": "quit_before_room_1",
+        "aggregation": "occurrence",
+        "direction": "down",
+        "expected_direction": "not_increase",
+        "created_at": "2026-11-27T06:35:18.226270Z"
+      }
+    ]
+  },
+  "environment": "Development",
+  "flagsmith_results": {
+    "as_of": "2026-11-27T06:41:41.675311Z",
+    "last_error_at": null,
+    "refresh_requested_at": "2026-11-27T06:41:41.604665Z",
+    "payload": {
+      "metrics": [
+        {
+          "variants": {
+            "control": {
+              "n": 365,
+              "sum": 319.0,
+              "sum_squares": 319.0
+            },
+            "learn_by_doing": {
+              "n": 323,
+              "sum": 322.0,
+              "sum_squares": 322.0
+            }
+          },
+          "inference": {
+            "learn_by_doing": {
+              "lift": 0.14065821015751623,
+              "ci_low": 0.09562221318149347,
+              "ci_high": 0.18569420713353899,
+              "chance_to_win": 0.9999999995363246
+            }
+          },
+          "metric_id": 2,
+          "conversions_timeseries": {
+            "points": [
+              {
+                "bucket": "2026-11-27T06:00:00+00:00",
+                "converted_identities": {
+                  "control": 319,
+                  "learn_by_doing": 322
+                }
+              }
+            ],
+            "granularity": "hour"
+          }
+        },
+        {
+          "variants": {
+            "control": {
+              "n": 365,
+              "sum": 1904.199999999999,
+              "sum_squares": 12151.075400000009
+            },
+            "learn_by_doing": {
+              "n": 323,
+              "sum": 2599.05,
+              "sum_squares": 23176.16889999999
+            }
+          },
+          "inference": {
+            "learn_by_doing": {
+              "lift": 0.5423836603005325,
+              "ci_low": 0.44925366584479276,
+              "ci_high": 0.6355136547562723,
+              "chance_to_win": 0.0
+            }
+          },
+          "metric_id": 3,
+          "conversions_timeseries": null
+        },
+        {
+          "variants": {
+            "control": {
+              "n": 365,
+              "sum": 46.0,
+              "sum_squares": 46.0
+            },
+            "learn_by_doing": {
+              "n": 323,
+              "sum": 1.0,
+              "sum_squares": 1.0
+            }
+          },
+          "inference": {
+            "learn_by_doing": null
+          },
+          "metric_id": 4,
+          "conversions_timeseries": {
+            "points": [
+              {
+                "bucket": "2026-11-27T06:00:00+00:00",
+                "converted_identities": {
+                  "control": 46,
+                  "learn_by_doing": 1
+                }
+              }
+            ],
+            "granularity": "hour"
+          }
+        }
+      ],
+      "srm_p_value": null,
+      "exposures_timeseries": {
+        "points": [
+          {
+            "bucket": "2026-11-27T06:00:00+00:00",
+            "new_identities": {
+              "control": 365,
+              "learn_by_doing": 323
+            }
+          }
+        ],
+        "granularity": "hour"
+      }
+    },
+    "is_final": false
+  },
+  "derived_by_liveforge": {
+    "metrics": [
+      {
+        "metric_id": 2,
+        "name": "room_1_complete",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "expected_direction": "increase",
+        "arms": {
+          "control": {
+            "n": 365,
+            "mean": 0.873972602739726
+          },
+          "learn_by_doing": {
+            "n": 323,
+            "mean": 0.9969040247678018
+          }
+        },
+        "primary": {
+          "variant": "learn_by_doing",
+          "p_expected_direction": 0.9999999995363246,
+          "verdict": "win"
+        },
+        "lift": 0.14065821015751623,
+        "ci_low": 0.09562221318149347,
+        "ci_high": 0.18569420713353899,
+        "ci_crosses_zero": false,
+        "p_lift_positive": 0.9999999995363246
+      },
+      {
+        "metric_id": 3,
+        "name": "room_1_time",
+        "aggregation": "mean",
+        "direction": "down",
+        "expected_direction": "not_increase",
+        "arms": {
+          "control": {
+            "n": 365,
+            "mean": 5.21698630136986
+          },
+          "learn_by_doing": {
+            "n": 323,
+            "mean": 8.046594427244582
+          }
+        },
+        "guardrail": {
+          "variant": "learn_by_doing",
+          "p_wrong_way": 1.0,
+          "verdict": "breached"
+        },
+        "lift": 0.5423836603005325,
+        "ci_low": 0.44925366584479276,
+        "ci_high": 0.6355136547562723,
+        "ci_crosses_zero": false,
+        "p_lift_positive": 1.0
+      },
+      {
+        "metric_id": 4,
+        "name": "quit_before_room_1",
+        "aggregation": "occurrence",
+        "direction": "down",
+        "expected_direction": "not_increase",
+        "arms": {
+          "control": {
+            "n": 365,
+            "mean": 0.12602739726027398
+          },
+          "learn_by_doing": {
+            "n": 323,
+            "mean": 0.0030959752321981426
+          }
+        }
+      }
+    ],
+    "srm": {
+      "p": 0.10932488206339891,
+      "source": "computed locally (chi-square vs 50/50)",
+      "counts": {
+        "control": 365,
+        "learn_by_doing": 323
+      }
+    },
+    "decision": "keep control: primary wins but guardrail breached (room_1_time)",
+    "guardrails_breached": [
+      "room_1_time"
+    ]
+  }
+}

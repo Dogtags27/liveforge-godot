@@ -26,8 +26,25 @@ As of Nov 26 2026 there was no Flagsmith integration for Godot on GitHub, the Go
   - **Runtime SDK:** the `Liveforge` autoload.
   - **Editor tooling:** the Liveforge dock.
 - **A one-command self-hosted Flagsmith stack:** Flagsmith 2.295, Postgres, task processor, Experimentation and Caddy HTTPS. A bootstrap script provisions the project, the environments and the seed flags.
-- **`flagsmith-prove-it`:** an Agent Skill that takes a coding agent from hypothesis to a shipped experiment winner using the Flagsmith CLI. *(Track 4. In progress.)*
-- **One pre-registered experiment** in the demo game *Patch Day*: tutorial vs learn-by-doing. *(Track 1. In progress; [pre-registration draft](experiments/onboarding/PREREGISTRATION.md).)*
+- **`flagsmith-prove-it`:** an Agent Skill that takes a coding agent from hypothesis to a decided experiment using the Flagsmith CLI, with human gates at plan, start and ship. *(Track 4. [Skill](skills/flagsmith-prove-it/), [measurements](docs/TRACK4_SKILL.md).)*
+- **One pre-registered experiment** in the demo game *Patch Day*: tutorial vs learn-by-doing, with a concurrent A/A check. *(Track 1. [Pre-registration](experiments/onboarding/PREREGISTRATION.md), [analysis](experiments/onboarding/ANALYSIS.md).)*
+
+## Track 1 result at a glance
+
+| | Control (guided panel) | learn_by_doing |
+|---|---|---|
+| Room-1 completion (primary) | 319 / 365 = **87.4%** | 322 / 323 = **99.7%** |
+| Flagsmith | | lift **+14.1%** (95% CI +9.6% to +18.6%), chance to beat control **> 99.99%** → **win** |
+| Guardrail `room_1_time` (completers) | 5.97 s | 8.07 s → **breached** (≈ 100% likely slower) |
+| Guardrail `quit_before_room_1` | 12.6% | 0.3% → holds |
+| A/A check on the same traffic | | lift +1.2% (CI crosses 0), chance 72% → inconclusive, as expected |
+| Sample-ratio check | | p = 0.109 (computed locally; Flagsmith 2.295.2 returns null) |
+
+**Decision under the pre-registered rule: keep control.** A breached guardrail vetoes a win.
+
+- **Traffic:** 700 variant-blind bot sessions on the real build. No humans yet.
+- **Where the effect comes from:** the whole completion gain is novice players who quit at the text wall.
+- **Read further:** [ANALYSIS.md](experiments/onboarding/ANALYSIS.md) covers the trade-off, a flaw we found in our own guardrail, and the deviations.
 
 ```gdscript
 if Liveforge.is_enabled("double_jump"):
@@ -42,7 +59,7 @@ Liveforge.track("room_1_complete")                             # conversion for 
 
 Updated as we build; only verified items are ticked.
 
-- [x] Self-hosted Flagsmith with Experimentation in one command. The bootstrap is idempotent and seeds 3 environments and 5 flags (verified 5 times).
+- [x] Self-hosted Flagsmith with Experimentation in one command. The bootstrap is idempotent and seeds 3 environments, 7 flags and a live-event segment.
 - [x] Runtime SDK:
   - identities and auto-traits (platform, `game_version`, `local_day`, …);
   - typed remote config;
@@ -57,8 +74,8 @@ Updated as we build; only verified items are ticked.
 - [x] **View as player:** personas are evaluated by Flagsmith through transient identities. **Play as** runs the game as that persona with forced variants; event tracking is off in previews.
 - [x] **Experiments tab:**
   - chance to beat control, lift with 95% CI (forest plot), sample sizes;
-  - verdicts follow Flagsmith's thresholds, with a sample-ratio-mismatch warning;
-  - **Ship winner** behind a confirmation dialog.
+  - verdicts follow Flagsmith's thresholds and each metric's direction, with a sample-ratio-mismatch warning;
+  - **Ship winner** applies the pre-registered rule: a breached guardrail vetoes a win and an SRM blocks any decision. It sits behind a confirmation dialog.
 - [x] **Export guard:** a file containing the admin key is left out of the build and the export fails. First-launch defaults are baked into the build.
 - [x] **Typed codegen:** `Flags.player_speed()` and friends, generated from the real project.
 - [x] **SDK-only public edge** for web builds: only identities, flags and events are reachable; admin and dashboard return 404 (verified).
@@ -67,9 +84,12 @@ Updated as we build; only verified items are ticked.
   - verified: Friday off, Saturday on with JSON content, Monday off;
   - personas preview both sides of the boundary.
 - [x] Debug overlay (F10) and a preview badge.
-- [x] **27 unit tests / 723 asserts** on Godot 4.7.2 (GUT), a real compile check of every script, and CI.
-- [ ] *Patch Day* demo game · variant-blind bot crowd · Track 1 experiment
-- [ ] `flagsmith-prove-it` Agent Skill with a measured token count
+- [x] **57 unit tests / 8,953 asserts** on Godot 4.7.2 (GUT), a real compile check of every script, and CI.
+- [x] ***Patch Day*** demo game: title, room 1 with a boss, results screen. Kenney CC0 art.
+- [x] **Variant-blind bot crowd:** headless Godot players with committed behaviour profiles. They never read flags; they only read on-screen text.
+- [x] **Track 1 experiment run:** pre-registered, A/A on the same traffic, guardrails, and the decision rule applied ([analysis](experiments/onboarding/ANALYSIS.md)).
+- [x] **`flagsmith-prove-it` Agent Skill:** rehearsed end to end, then used to start the real experiment. The token count is measured from the transcript ([TRACK4_SKILL.md](docs/TRACK4_SKILL.md)).
+- [ ] Public web build for human players (needs hosting)
 
 ## Quickstart
 
@@ -139,7 +159,10 @@ Design choices:
 
 ## Verification
 
-- **Unit tests:** `tools/check.ps1` / `tools/check.sh` run the Godot import, GUT (13 tests, 659 asserts) and Python syntax checks. CI runs the same on every push.
+- **Unit tests:** `tools/check.ps1` / `tools/check.sh` run the Godot import, a compile check of every script, GUT (57 tests, 8,953 asserts) and Python syntax checks. CI runs the same on every push.
+- **Experiment numbers:**
+  - `tools/fetch_results.py` saves Flagsmith's raw results.
+  - `experiments/onboarding/analyze.py` reproduces the secondary tables, and reproduces Flagsmith's exposure and conversion counts exactly from the session log.
 - **End to end:** `tools/smoke.ps1` / `tools/smoke.sh` run headless Godot against the live stack and assert live flags plus an accepted event batch.
 - **End to end in CI, on every push.** The `e2e` job:
   - starts the real self-hosted Flagsmith stack in GitHub Actions;
@@ -150,17 +173,20 @@ Design choices:
 
 ## For judges
 
-*(This section fills in with evidence as features land. Every claim links to code, a test, or a timestamp in the video.)*
+Every claim links to code, a test or a data file.
 
 | Criterion | Evidence |
 |---|---|
 | Use of Flagsmith | [How Flagsmith is used](#how-flagsmith-is-used) |
-| Track 3 · Self-hosted Flagsmith | [stack/](stack/): one command, verified bootstrap |
-| Track 3 · Integrations and plugins | [addons/liveforge](addons/liveforge/): Godot editor plugin + runtime |
-| Track 3 · Developer tools | Liveforge dock *(Bind to Flagsmith in progress)* |
-| Track 3 · Easy for others to reuse | [Quickstart](#quickstart) |
-| Track 1 · Clear hypothesis | [PREREGISTRATION.md](experiments/onboarding/PREREGISTRATION.md) *(draft; binding once committed before traffic)* |
-| Track 4 · Completes the whole job | *in progress* |
+| Track 3 · Self-hosted Flagsmith | [stack/](stack/): one command, idempotent bootstrap; CI starts the real stack on every push ([ci.yml](.github/workflows/ci.yml)) |
+| Track 3 · Integrations and plugins | [addons/liveforge](addons/liveforge/): Godot editor plugin + runtime SDK |
+| Track 3 · Developer tools | Dock, inspector Bind with live tuning, view-as-player, typed codegen, results with Ship winner, export guard |
+| Track 3 · Easy for others to reuse | [Quickstart](#quickstart); MIT; GDScript only, so it exports to web |
+| Track 1 · Clear hypothesis | [PREREGISTRATION.md](experiments/onboarding/PREREGISTRATION.md): committed in `7acc6e0` before any experiment existed |
+| Track 1 · Real Flagsmith experiment | Experiments 2 and 3 in Flagsmith; raw payloads in [results.json](experiments/onboarding/results.json) and [aa_results.json](experiments/onboarding/aa_results.json) |
+| Track 1 · Honest analysis | [ANALYSIS.md](experiments/onboarding/ANALYSIS.md): the variant wins, but a guardrail veto keeps control; deviations and limits are listed |
+| Track 4 · Completes the whole job | [SKILL.md](skills/flagsmith-prove-it/SKILL.md) (10 phases, human gates); [rehearsal](docs/track4-rehearsal.md) to `complete`; the real run's [audit log](experiments/onboarding/prove-it-audit/) |
+| Track 4 · Token count | [TRACK4_SKILL.md](docs/TRACK4_SKILL.md): measured from the run's transcript |
 
 ## Honest limits
 
@@ -172,19 +198,21 @@ Design choices:
 ## Project map
 
 ```
-addons/liveforge/runtime   Liveforge autoload, event queue, settings, pure helpers
-addons/liveforge/editor    Editor dock
+addons/liveforge/runtime   Liveforge autoload, event queue, settings, pure helpers (verdicts, SRM, decision rule)
+addons/liveforge/editor    Dock, inspector Bind, results panel, codegen, export guard
 stack/                     docker compose (Flagsmith 2.295 + Postgres + Caddy) and bootstrap
-demo/                      smoke scene; Patch Day (coming)
-experiments/onboarding/    Track 1 pre-registration, results, analysis
-test/                      GUT unit tests
-tools/                     check and smoke scripts
+demo/                      smoke scene; Patch Day demo game (+ bot driver)
+bots/                      bot crowd orchestrator (crowd.py)
+experiments/onboarding/    Track 1 pre-registration, bot model, results, analysis
+skills/flagsmith-prove-it  Track 4 Agent Skill
+test/                      GUT unit tests and the compile check
+tools/                     check, smoke, admin probe, results fetch, web export, public edge
 ```
 
 ## Built with
 
 - **GDScript:** the addon, editor tooling and game. It needs no native plugins and exports to web.
-- **Python standard library:** the bootstrap, run inside Docker, so users install nothing but Docker.
+- **Python standard library:** the bootstrap (run inside Docker, so users install nothing but Docker), the bot crowd orchestrator, the results fetch and the analysis, and the skill's state helper.
 - **Docker Compose and Caddy.**
 - **GUT** for tests.
 

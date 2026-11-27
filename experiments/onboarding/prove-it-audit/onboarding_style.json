@@ -1,0 +1,62 @@
+{
+ "skill": "flagsmith-prove-it",
+ "version": 1,
+ "created": "2026-11-27T06:34:32Z",
+ "env": "Development",
+ "feature": "onboarding_style",
+ "variant": "learn_by_doing",
+ "event": "room_1_complete",
+ "phase": 7,
+ "approvals": {
+  "plan": {
+   "at": "2026-11-27T06:35:14Z",
+   "quote": "Pre-approved in the team's pre-registration (commit 7acc6e0); relayed by the orchestrating agent"
+  },
+  "start": {
+   "at": "2026-11-27T06:36:30Z",
+   "quote": "Pre-approved in the team's pre-registration (commit 7acc6e0); relayed by the orchestrating agent"
+  }
+ },
+ "calls": [
+  {
+   "t": "2026-11-27T06:35:16Z",
+   "phase": 3,
+   "result": "created id=2",
+   "call": "POST $A/experiment-metrics/ room_1_complete"
+  },
+  {
+   "t": "2026-11-27T06:35:17Z",
+   "phase": 3,
+   "result": "guardrail id=3",
+   "call": "POST $A/experiment-metrics/ room_1_time"
+  },
+  {
+   "t": "2026-11-27T06:35:17Z",
+   "phase": 3,
+   "result": "guardrail id=4",
+   "call": "POST $A/experiment-metrics/ quit_before_room_1"
+  },
+  {
+   "t": "2026-11-27T06:35:18Z",
+   "phase": 3,
+   "result": "created id=2",
+   "call": "POST $A/experiments/ feature=5"
+  },
+  {
+   "t": "2026-11-27T06:36:31Z",
+   "phase": 6,
+   "result": "running",
+   "call": "POST $A/experiments/2/start/"
+  }
+ ],
+ "project": 1,
+ "api_url": "http://127.0.0.1:8000",
+ "guardrails": "room_1_time:mean:down:not_increase,quit_before_room_1:occurrence:down:not_increase",
+ "prereg_commit": "7acc6e0",
+ "feature_id": 5,
+ "option_id": 1,
+ "metric_id": 2,
+ "experiment_id": 2,
+ "exposure_at": "demo/patch_day/room_1.gd:159",
+ "started": "2026-11-27T06:36:31Z"
+}

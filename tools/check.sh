@@ -68,7 +68,7 @@ fi
 
 # Python syntax check (bytecode goes to a temp dir, not __pycache__ in the repo).
 py_dirs=()
-for d in stack tools bots skills; do [[ -d "$d" ]] && py_dirs+=("$d"); done
+for d in stack tools bots skills experiments; do [[ -d "$d" ]] && py_dirs+=("$d"); done
 py_files=()
 if ((${#py_dirs[@]})); then
   while IFS= read -r -d '' f; do py_files+=("$f"); done \
@@ -88,7 +88,7 @@ if ((${#py_files[@]})); then
   fi
 else
   echo
-  echo "==> Python syntax: no .py files under stack/, tools/, bots/, skills/ (skipped)"
+  echo "==> Python syntax: no .py files under stack/, tools/, bots/, skills/, experiments/ (skipped)"
 fi
 
 echo

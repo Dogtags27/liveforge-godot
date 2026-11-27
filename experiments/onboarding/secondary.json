@@ -1,0 +1,128 @@
+{
+  "sessions_live": 698,
+  "sessions_not_live": 2,
+  "exposed": {
+    "control": 365,
+    "learn_by_doing": 323
+  },
+  "assigned_not_exposed": {
+    "control": {
+      "complete": 2,
+      "quit_modal": 0
+    },
+    "learn_by_doing": {
+      "complete": 6,
+      "quit_modal": 2
+    }
+  },
+  "completion": {
+    "control": {
+      "n": 365,
+      "complete": 319,
+      "rate": 0.873972602739726
+    },
+    "learn_by_doing": {
+      "n": 323,
+      "complete": 322,
+      "rate": 0.9969040247678018
+    }
+  },
+  "completion_diff_pp": {
+    "diff": 12.293142202807584,
+    "ci_low": 8.834924073522219,
+    "ci_high": 15.751360332092949
+  },
+  "outcomes": {
+    "control": {
+      "complete": 319,
+      "quit_modal": 37,
+      "quit_patience": 9
+    },
+    "learn_by_doing": {
+      "complete": 322,
+      "quit_modal": 0,
+      "quit_patience": 1
+    }
+  },
+  "completer_time_s": {
+    "control_mean": 5.9692789968651985,
+    "learn_by_doing_mean": 8.071583850931678,
+    "diff": 2.102304854066479,
+    "ci_low": 1.7685661305857612,
+    "ci_high": 2.436043577547197,
+    "relative": 0.3521874007179957
+  },
+  "by_profile": {
+    "novice": {
+      "control": {
+        "n": 130,
+        "complete": 84,
+        "rate": 0.6461538461538462,
+        "completer_mean_s": 6.028095238095237
+      },
+      "learn_by_doing": {
+        "n": 104,
+        "complete": 103,
+        "rate": 0.9903846153846154,
+        "completer_mean_s": 9.516019417475725
+      }
+    },
+    "casual": {
+      "control": {
+        "n": 159,
+        "complete": 159,
+        "rate": 1.0,
+        "completer_mean_s": 5.765597484276732
+      },
+      "learn_by_doing": {
+        "n": 151,
+        "complete": 151,
+        "rate": 1.0,
+        "completer_mean_s": 7.568940397350994
+      }
+    },
+    "expert": {
+      "control": {
+        "n": 76,
+        "complete": 76,
+        "rate": 1.0,
+        "completer_mean_s": 6.330394736842104
+      },
+      "learn_by_doing": {
+        "n": 68,
+        "complete": 68,
+        "rate": 1.0,
+        "completer_mean_s": 6.999852941176472
+      }
+    }
+  },
+  "aa_completion": {
+    "control": {
+      "n": 352,
+      "complete": 326
+    },
+    "b": {
+      "n": 336,
+      "complete": 315
+    }
+  },
+  "aa_completion_diff_pp": {
+    "diff": 1.1363636363636354,
+    "ci_low": -2.6272086926546416,
+    "ci_high": 4.899935965381912
+  },
+  "crosstab_onboarding_x_aa": {
+    "control": {
+      "control": 196,
+      "b": 169
+    },
+    "learn_by_doing": {
+      "control": 156,
+      "b": 167
+    }
+  },
+  "independence_chi2": {
+    "chi2": 2.0008623859847403,
+    "p": 0.15720974026312268
+  }
+}

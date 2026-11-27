@@ -7,10 +7,10 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 | Stage | Gate | State |
 |---|---|---|
 | 1 | First flag read in a running game; event accepted (202) | ✅ Fri Nov 27: `tools/smoke.ps1` PASS, CI green |
-| 2 | Pre-registration committed; A/A run with bots | 🚧 game, bots and skill in progress (agents) |
-| 3 | Real experiment running (bots + humans) | ⏳ humans need the public edge (ping list) |
-| 4 | Every core wow works | 🚧 addon side done (see below); game side in progress |
-| 5 | Feature freeze; winner shipped | ⏳ |
+| 2 | Pre-registration committed; A/A run with bots | ✅ Fri Nov 27: `7acc6e0` (06:32 UTC); the A/A ran concurrently on the same traffic and came back inconclusive, as expected |
+| 3 | Real experiment running (bots + humans) | ✅ bots: 700 sessions, 688 exposed, stopping rule met. Humans: need the public edge (ping list) |
+| 4 | Every core wow works | ✅ addon and game; the inspector Bind UI still needs one human click-through |
+| 5 | Feature freeze; decision shipped | 🚧 rule says **keep control** (guardrail veto); `complete` waits for a human in the editor |
 | 6 | Video uploaded | ⏳ needs the team (recording) |
 | 7 | Submit | ⏳ needs the team (form) |
 
@@ -21,7 +21,7 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 | Runtime SDK: typed getters, cache → live → defaults, events with retry and offline queue, bindings | 27 GUT tests; `tools/smoke.ps1` PASS against the live stack |
 | Dock: Import local stack, live flag list | headless editor boot, no errors |
 | Inspector **Bind to Flagsmith** and live tuning | `tools/admin_probe.ps1` (create feature → set value → SDK serves it) |
-| Experiments tab: hero tiles, forest plot, table, SRM warning, **Ship winner** | verdict unit tests; awaiting a running experiment for a live check |
+| Experiments tab: hero tiles, forest plot, table, SRM warning, guardrail-aware **Ship winner** (`U.decide`) | verdict and decision unit tests, including the real experiment's shape; a live click-through still needs a human |
 | View as player: personas, Play as, forced variants, events off in preview | live run: forced `learn_by_doing`, 0 events sent |
 | Export guard (admin-key leak = skipped file + failed export) and baked defaults | unit tests |
 | Debug overlay (F10) and preview badge | parse and boot checked; a visual check comes with the game |
@@ -30,6 +30,24 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 | Web export preset and `tools/export_web.ps1` | templates installed (SHA512 verified); export runs once the game's main scene lands |
 
 ## Log
+
+### Fri Nov 27 (midday IST)
+- **Track 1 ran:**
+  - The `flagsmith-prove-it` skill started experiments 2 (onboarding) and 3 (A/A) in Development: phases 0–7, two jobs, no failed step.
+  - **Skill run cost:** 17 tool calls in 3 min; 597k input tokens (557k of them cache reads) and 17k output.
+  - The bot crowd played 700 sessions in 242 s, with 0 event failures.
+- **Result:**
+  - learn_by_doing wins on completion: 87.4% → 99.7%, chance > 99.99%.
+  - It breaches the `room_1_time` guardrail (+2.1 s per completer).
+  - The pre-registered rule says keep control.
+  - The A/A was inconclusive, and SRM p = 0.109.
+  - Write-up: [ANALYSIS.md](../experiments/onboarding/ANALYSIS.md).
+- **Bug found while analysing:**
+  - The editor double-flipped `chance_to_win` for lower-is-better metrics, so it would have shown "Guardrail holds" here.
+  - Fixed in `3d6a4d5`, with tests.
+  - It added `U.decide` (primary + guardrail veto + SRM block), which Ship winner now uses.
+- **Flagsmith semantics noted:** Mean counts exposed identities without the event as 0.
+- **Track 4 baseline:** a run of the same job without the skill is in progress (Playtest).
 
 ### Fri Nov 27
 - **Stage 1 done:** stack, runtime, dock and tests. Smoke test PASS; CI green on GitHub.
@@ -52,8 +70,18 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 2. **Hosting the web build**: an itch.io page (needs your account), or GitHub Pages on this repo (say yes and the agent can publish it with `gh`).
 3. **One-minute UI check** in the Godot editor: open the project, select the Boss node in `demo/patch_day`, use the inspector's Liveforge panel to **Bind** a property, drag the live slider, and watch the running game change. Headless runs can't click the inspector.
 4. **Push to GitHub** when convenient (CI runs on push).
-5. **Sunday:**
+5. **The Track 1 decision (the video moment):**
+   - Open the Liveforge dock → Experiments tab → "Onboarding: learn by doing vs guided" and press **Ship winner…**.
+   - The dialog applies the pre-registered rule and offers **Keep control**, because of the `room_1_time` guardrail breach.
+   - Confirming calls Flagsmith `complete` with rollout decision = control. It can't be undone.
+   - Do the same for the A/A ("Keep control").
+6. **T1 screenshots** (the form allows 3), from the Flagsmith dashboard at `http://127.0.0.1:8000` → project Patch Day → Development → Experiments. Login is in `stack/.liveforge/credentials.json`.
+   - the results table for experiment 2;
+   - the exposures chart;
+   - the A/A results.
+7. **Sunday:**
    - Record the video (≤ 2:55).
    - Fill the submit form (SUBMISSION.md).
    - Post the web build in Discord for the human cohort.
-6. **Optional:** rename `stack/env.example` → `stack/.env.example`. The agent's permission rules block `.env*` paths.
+8. **Optional:** rename `stack/env.example` → `stack/.env.example`. The agent's permission rules block `.env*` paths.
+9. **Optional:** file the upstream SRM issue ([draft](upstream-issue-srm.md)).

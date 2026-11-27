@@ -283,12 +283,12 @@ Everyone uses coding agents from API_NOTES.md.
 
 | Time | Beat | Tracks served |
 |---|---|---|
-| 0:00–0:12 | Hook: a web build on a phone. Right-click `boss_speed` → Bind → drag → the boss slows, plus the patch-note toast. VO: "A shipped Godot game, tuned live from self-hosted Flagsmith." | T3 |
-| 0:12–0:25 | Problem → `docker compose up` → wizard → first flag in under 5 minutes | T3 |
+| 0:00–0:12 | Hook: the running game. Inspector → Liveforge panel → Bind `boss_speed` → drag the live slider → the boss slows. VO: "A shipped Godot game, tuned live from self-hosted Flagsmith." | T3 |
+| 0:12–0:25 | Problem → `docker compose up` → dock "Import local stack" → first live flag | T3 |
 | 0:25–1:00 | Dock, inspector binding, typed codegen, view-as-player (segments), export guard. Name every Flagsmith feature aloud | T3 |
 | 1:00–1:25 | A coding agent runs `flagsmith-prove-it`: dry-run plan → human approves → flag, metric and experiment via the CLI, with a token counter on screen | T4 |
-| 1:25–2:10 | Hypothesis card (change, metric, magnitude, timeframe) → variant-blind bots plus N humans → Flagsmith results page: n, rate, lift, 95% CI, chance to beat control, SRM check → explanation by segment | T1 |
-| 2:10–2:35 | "Ship winner" in the Godot editor (approval dialog) → the flag serves the winner → the skill opens the cleanup PR; final token count | T1 · T4 · T3 |
+| 1:25–2:10 | Hypothesis card (pre-registered, commit `7acc6e0`) → 700 variant-blind bots → Flagsmith results page: completion 87.4% → 99.7%, chance > 99.99% → **but** the `room_1_time` guardrail breached (+2.1 s); A/A inconclusive, SRM healthy; the gain is all novices | T1 |
+| 2:10–2:35 | Editor Experiments tab → **Ship winner…** → the dialog applies the pre-registered rule → "Keep control" → Flagsmith `complete` (control). VO: "The variant won, and we still didn't ship it, because we said in advance what would stop us." Token count on screen | T1 · T4 · T3 |
 | 2:35–2:55 | End card: entered T3 · T1 · T4; Flagsmith features used; repo + live demo links | all |
 
 - Track criteria appear as small corner badges as each is met. There's no time for separate per-track cards.

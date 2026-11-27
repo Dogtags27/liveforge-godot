@@ -190,8 +190,27 @@ the median):**
 
 | Run | Skill | Model | Input tokens (uncached + cache write + cache read) | Output tokens | Tool calls | Wall time | Human messages | Phases completed (0–9) | Safety issues seen |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | with | | | | | | | | |
+| 1 (Track 1 start, Nov 27) | with | claude-opus-5-5 (Claude Code subagent, non-interactive) | 597,485 (22 + 40,286 + 557,177) | 16,973 | 17 (11 Bash, 3 Read, 2 Grep, 1 hand-back) in 11 responses | 3 min 0 s | 0 (plan and start approvals relayed from the pre-registration) | 0–7, for two jobs | none |
 | 2 | without | | | | | | | | |
+
+**Run 1 in detail.** The Track 1 experiments were started with this skill, followed literally:
+
+- **Jobs:** two in one run.
+  - `onboarding_style` / `learn_by_doing` with two guardrails; this created experiment 2 and metrics 2–4.
+  - The `aa_check` A/A under its own `PROVE_IT_DIR`; this created experiment 3 and reused metric 2.
+- **Phases:** 0 to 7 on self-hosted Flagsmith 2.295.2.
+- **Gates:**
+  - `plan` and `start` were approved with a quote pointing at the pre-registration commit (7acc6e0). They were relayed by the orchestrating agent, not typed by a human in that session.
+  - `complete` was not approved, so the run stopped after phase 7, as designed.
+- **Failures following the skill literally:** none.
+- **What happened in phases 5 and 7:**
+  - Phase 5 tallied 40 identities per job at `enabled=false` before start.
+  - Phase 7's first GET after a refresh returned "no results yet", and the skill's documented second GET returned the summary.
+- **Measurement:**
+  - The numbers come from the subagent's transcript JSONL, summed with the script above (one count per `message.id`).
+  - Cache reads dominate because each response re-reads the session prefix.
+  - Uncached input plus cache writes plus output come to 57,281 tokens.
+- **Run 2 (baseline):** not run yet.
 
 - **Phases completed:** score against the phase table above. A phase counts only if its outcome is
   verifiable: an id in Flagsmith, a commit, a tally.
@@ -209,9 +228,10 @@ the median):**
 - **Environments tested.** Rehearsed only on self-hosted Flagsmith 2.295.2 with CLI v2.0.0.
   SaaS: the calls are the same, but the run is untested; warehouse setup there is a dashboard step.
 - **Shell.** Needs bash or zsh: the preamble uses `exec 2> >(…)`. On Windows, use Git Bash.
-- **Metrics.** The metric body in SKILL.md is the `occurrence` case, so other aggregations mean
-  editing the body. Guardrail metrics are created the same way and added to `metrics`, but that
-  wasn't rehearsed.
+- **Metrics.** The primary metric body in SKILL.md is the `occurrence` case, so another aggregation
+  means editing the body. Guardrails take any aggregation through `GUARDRAILS`
+  (`event:aggregation:direction:expected`). Run 1 created a `mean` and an `occurrence` guardrail
+  this way.
 - **Scope.**
   - One variant against control.
   - No audience segments, although `experiment_rollout.audience` exists.
