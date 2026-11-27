@@ -38,6 +38,28 @@ func test_forced_variants_pin_and_unenroll() -> void:
 	assert_eq(flags["boss_speed"]["value"], 140)
 
 
+func test_srm_known_values() -> void:
+	# Balanced split → no mismatch.
+	assert_almost_eq(U.srm_p_value([500, 500]), 1.0, 1e-9)
+	# 550 vs 450: chi2 = 10 with 1 df → p = 0.0015654 (textbook value).
+	assert_almost_eq(U.srm_p_value([550, 450]), 0.0015654, 1e-6)
+	# 520 vs 480: chi2 = 1.6 → p = 0.205903.
+	assert_almost_eq(U.srm_p_value([520, 480]), 0.205903, 1e-5)
+	# Flagsmith's own demo video: 118 vs 83 → chi2 ≈ 6.094 → p ≈ 0.01356 (not an SRM at 0.001).
+	assert_almost_eq(U.srm_p_value([118, 83]), 0.013563, 1e-4)
+	# Severe imbalance is flagged.
+	assert_lt(U.srm_p_value([700, 300]), 0.001)
+	# Unequal expected shares (e.g. 10/90): matching counts → p ≈ 1.
+	assert_almost_eq(U.srm_p_value([100, 900], [10, 90]), 1.0, 1e-9)
+
+
+func test_gamma_q_against_chi_square_tables() -> void:
+	# chi-square survival P(X > x) = Q(df/2, x/2)
+	assert_almost_eq(U.gamma_q(0.5, 3.841459 / 2.0), 0.05, 1e-5)   # df 1, 95th pct
+	assert_almost_eq(U.gamma_q(1.0, 5.991465 / 2.0), 0.05, 1e-5)   # df 2
+	assert_almost_eq(U.gamma_q(1.5, 11.344867 / 2.0), 0.01, 1e-5)  # df 3, 99th pct
+
+
 func test_format_lift() -> void:
 	assert_eq(U.format_lift(0.124), "+12.4%")
 	assert_eq(U.format_lift(-0.05), "−5.0%")

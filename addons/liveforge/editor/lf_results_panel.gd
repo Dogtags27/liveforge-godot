@@ -267,8 +267,18 @@ func _render() -> void:
 	var notes := PackedStringArray()
 	var payload: Variant = _results.get("payload", {})
 	var srm: Variant = payload.get("srm_p_value") if payload is Dictionary else null
+	var srm_source := "Flagsmith"
+	if srm == null and variants.size() >= 2:
+		# Flagsmith 2.295.2 returns srm_p_value = null; compute it from the exposure counts (equal split).
+		var counts := []
+		for key: String in variants:
+			counts.append(int((variants[key] as Dictionary).get("n", 0)))
+		srm = U.srm_p_value(counts)
+		srm_source = "computed by Liveforge"
 	if srm != null and float(srm) < SRM_ALERT_P:
-		notes.append("⚠ Sample-ratio mismatch (p = %.4f): traffic isn't splitting as configured, so don't act on these results." % float(srm))
+		notes.append("⚠ Sample-ratio mismatch (p = %.4f, %s): traffic isn't splitting as configured, so don't act on these results." % [float(srm), srm_source])
+	elif srm != null:
+		notes.append("Sample-ratio check: p = %.3f (%s), split looks healthy." % [float(srm), srm_source])
 	if _results.has("as_of"):
 		notes.append("Results as of %s%s · status %s" % [str(_results["as_of"]).left(19).replace("T", " "), " (final)" if _results.get("is_final", false) else "", _current.get("status", "")])
 	_notes.text = "\n".join(notes)

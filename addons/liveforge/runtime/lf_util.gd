@@ -324,6 +324,81 @@ static func verdict(chance_to_win: float, expected_direction: String) -> Diction
 	return {"p_better": p_better, "verdict": v, "guardrail": guardrail}
 
 
+## Sample-ratio-mismatch check: chi-square goodness-of-fit of observed identity counts against the
+## expected shares (equal split when `shares` is empty). Returns the p-value; Flagsmith flags SRM
+## below 0.001. (Flagsmith 2.295.2 returns srm_p_value = null, so Liveforge computes it locally.)
+static func srm_p_value(counts: Array, shares: Array = []) -> float:
+	var k := counts.size()
+	if k < 2:
+		return 1.0
+	var total := 0.0
+	for c: Variant in counts:
+		total += float(c)
+	if total <= 0.0:
+		return 1.0
+	var share_sum := 0.0
+	for i in k:
+		share_sum += float(shares[i]) if shares.size() == k else 1.0
+	var chi2 := 0.0
+	for i in k:
+		var expected := total * (float(shares[i]) if shares.size() == k else 1.0) / share_sum
+		if expected > 0.0:
+			chi2 += pow(float(counts[i]) - expected, 2.0) / expected
+	return gamma_q((k - 1) / 2.0, chi2 / 2.0)
+
+
+## Regularized upper incomplete gamma Q(a, x) (chi-square survival = Q(df/2, x/2)).
+## Series for x < a + 1, continued fraction otherwise (Numerical Recipes), ~1e-10 accuracy.
+static func gamma_q(a: float, x: float) -> float:
+	if x <= 0.0:
+		return 1.0
+	var gln := _log_gamma(a)
+	if x < a + 1.0:
+		var ap := a
+		var del := 1.0 / a
+		var sum := del
+		for _i in 500:
+			ap += 1.0
+			del *= x / ap
+			sum += del
+			if absf(del) < absf(sum) * 1e-12:
+				break
+		return clampf(1.0 - sum * exp(-x + a * log(x) - gln), 0.0, 1.0)
+	var b := x + 1.0 - a
+	var c := 1.0 / 1e-300
+	var d := 1.0 / b
+	var h := d
+	for i in range(1, 500):
+		var an := -i * (i - a)
+		b += 2.0
+		d = an * d + b
+		if absf(d) < 1e-300:
+			d = 1e-300
+		c = b + an / c
+		if absf(c) < 1e-300:
+			c = 1e-300
+		d = 1.0 / d
+		var delta := d * c
+		h *= delta
+		if absf(delta - 1.0) < 1e-12:
+			break
+	return clampf(exp(-x + a * log(x) - gln) * h, 0.0, 1.0)
+
+
+## Lanczos approximation of ln Γ(z) for z > 0.
+static func _log_gamma(z: float) -> float:
+	var coef := [76.18009172947146, -86.50532032941677, 24.01409824083091,
+			-1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]
+	var y := z
+	var tmp := z + 5.5
+	tmp -= (z + 0.5) * log(tmp)
+	var ser := 1.000000000190015
+	for cf: float in coef:
+		y += 1.0
+		ser += cf / y
+	return -tmp + log(2.5066282746310005 * ser / z)
+
+
 ## "+12.4%" style formatting for a relative lift (0.124).
 static func format_lift(lift: float) -> String:
 	return "%s%.1f%%" % ["+" if lift >= 0.0 else "−", absf(lift) * 100.0]
