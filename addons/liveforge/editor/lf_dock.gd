@@ -6,6 +6,7 @@ extends VBoxContainer
 const S := preload("res://addons/liveforge/runtime/lf_settings.gd")
 const U := preload("res://addons/liveforge/runtime/lf_util.gd")
 const ResultsPanel := preload("res://addons/liveforge/editor/lf_results_panel.gd")
+const Codegen := preload("res://addons/liveforge/editor/lf_codegen.gd")
 const CREDENTIALS_PATH := "res://stack/.liveforge/credentials.json"
 const EDITOR_IDENTITY := "liveforge-editor"
 const DEFAULT_ENVIRONMENT := "Development"
@@ -111,6 +112,7 @@ func _build_ui() -> void:
 	persona_row.add_child(_persona_picker)
 	persona_row.add_child(_make_button("Play as", "PlayScene", "Run the main scene as this persona (event tracking is off in previews).", _play_as_persona))
 	persona_row.add_child(_make_button("", "Edit", "Edit personas (res://liveforge/personas.json).", _edit_personas))
+	persona_row.add_child(_make_button("", "Script", "Generate typed flags: res://liveforge/flags.gd with an autocompletable accessor per Flagsmith feature (Flags.player_speed()).", _generate_typed_flags))
 	flags_tab.add_child(persona_row)
 	_load_personas()
 
@@ -356,6 +358,27 @@ func _play_as_persona() -> void:
 
 func _edit_personas() -> void:
 	OS.shell_open(ProjectSettings.globalize_path(PERSONAS_PATH))
+
+
+func _generate_typed_flags() -> void:
+	if admin == null or not admin.is_ready():
+		_toast("connect first (Import local stack): codegen reads features via the Admin API.", EditorToaster.SEVERITY_WARNING)
+		return
+	var res: Dictionary = await admin.list_features()
+	if not res["ok"]:
+		_toast("couldn't list features: " + str(res["error"]), EditorToaster.SEVERITY_WARNING)
+		return
+	var src := Codegen.generate(res["data"], ProjectSettings.get_setting("application/config/name", "project"),
+			Time.get_datetime_string_from_system(true))
+	DirAccess.make_dir_recursive_absolute(Codegen.OUTPUT_PATH.get_base_dir())
+	var f := FileAccess.open(Codegen.OUTPUT_PATH, FileAccess.WRITE)
+	if f == null:
+		_toast("couldn't write %s" % Codegen.OUTPUT_PATH, EditorToaster.SEVERITY_WARNING)
+		return
+	f.store_string(src)
+	f.close()
+	EditorInterface.get_resource_filesystem().scan()
+	_toast("generated %s for %d features: use Flags.<name>() in your scripts." % [Codegen.OUTPUT_PATH, (res["data"] as Array).size()])
 
 
 ## The export plugin bakes this snapshot into builds as first-launch defaults (see lf_export_plugin.gd).

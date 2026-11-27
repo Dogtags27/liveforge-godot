@@ -113,6 +113,20 @@ func set_feature_value(env_key: String, feature_id: int, value: String, enabled:
 	return await request(HTTPClient.METHOD_PATCH, "environments/%s/featurestates/%d/" % [env_key, _state_ids[cache_key]], body)
 
 
+## Every feature in the project (for codegen). Follows pagination.
+func list_features() -> Dictionary:
+	var all := []
+	var path := "projects/%d/features/?page_size=200" % project_id()
+	while not path.is_empty():
+		var res := await request(HTTPClient.METHOD_GET, path)
+		if not res["ok"]:
+			return res
+		all.append_array(_results(res["data"]))
+		var next: Variant = res["data"].get("next") if res["data"] is Dictionary else null
+		path = "" if next == null or str(next).is_empty() else str(next).substr(str(next).find("/api/v1/") + 8)
+	return {"ok": true, "code": 200, "data": all, "error": ""}
+
+
 # --- Experimentation -------------------------------------------------------------------------------
 
 func list_experiments(env_key: String) -> Dictionary:

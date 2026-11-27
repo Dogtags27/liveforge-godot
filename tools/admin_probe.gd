@@ -7,6 +7,7 @@ extends SceneTree
 
 const Admin := preload("res://addons/liveforge/editor/lf_admin.gd")
 const U := preload("res://addons/liveforge/runtime/lf_util.gd")
+const Codegen := preload("res://addons/liveforge/editor/lf_codegen.gd")
 const FEATURE := "liveforge_selftest_value"
 
 
@@ -43,6 +44,15 @@ func _run() -> void:
 	var flags := U.parse_flags(JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8()))
 	var served: Variant = flags.get(FEATURE, {}).get("value")
 	_check(str(served) == value, "SDK serves the live value", str(served))
+
+	# Codegen against the REAL feature list must produce compiling GDScript.
+	var listed: Dictionary = await admin.list_features()
+	_check(listed["ok"] and (listed["data"] as Array).size() > 0, "list_features (%d)" % (listed.get("data", []) as Array).size(), str(listed.get("error", "")))
+	var src: String = Codegen.generate(listed["data"], "probe", "now")
+	var compiled := GDScript.new()
+	compiled.source_code = src.replace("class_name Flags\n", "")
+	_check(compiled.reload() == OK, "generated flags.gd compiles (%d lines)" % src.count("\n"), src.left(300))
+	_check(src.contains("onboarding_style_variant") and src.contains("\"learn_by_doing\""), "multivariate variants listed", "")
 	print("[admin_probe] PASS")
 	quit(0)
 
