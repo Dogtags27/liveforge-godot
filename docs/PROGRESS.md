@@ -75,7 +75,11 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 ## Needs a human (ping list)
 
 1. **Approve the public tunnel** when we want real human players: `powershell -ExecutionPolicy Bypass -File tools\public_edge.ps1`. It exposes only the SDK edge, not admin or the dashboard. The agent's permissions blocked opening a public tunnel, which is the right call for an internet-facing action.
-2. **Hosting the web build**: an itch.io page (needs your account), or GitHub Pages on this repo (say yes and the agent can publish it with `gh`).
+2. **Hosting the web build.** The build is ready:
+   - Run `powershell -ExecutionPolicy Bypass -File tools\export_web.ps1` after step 1.
+   - It bakes in the public edge URL and the Development client key (public by design; never the admin key). Verified: the `.pck` holds no admin key.
+   - Upload `build/liveforge-web.zip` to an itch.io HTML5 page (needs your account), or say yes to GitHub Pages and the agent can publish it with `gh`.
+   - Human players are tagged `cohort=human` and join the running experiment as the directional cohort.
 3. **One-minute UI check** in the Godot editor: open the project, select the Boss node in `demo/patch_day`, use the inspector's Liveforge panel to **Bind** a property, drag the live slider, and watch the running game change. Headless runs can't click the inspector.
 4. **Push to GitHub** when convenient (CI runs on push).
 5. **The Track 1 decision (the video moment):**
