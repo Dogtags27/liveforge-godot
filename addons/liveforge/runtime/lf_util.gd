@@ -284,6 +284,42 @@ static func sanitize_feature_name(raw: String) -> String:
 	return out.trim_prefix("_").trim_suffix("_")
 
 
+## Flagsmith's thresholds: > 95% chance of being better is a win, < 5% a loss, otherwise inconclusive.
+const WIN_THRESHOLD := 0.95
+const LOSS_THRESHOLD := 0.05
+
+## Interprets Flagsmith's `chance_to_win` (= P(lift > 0)) for a metric's expected direction.
+## Returns {p_better, verdict ("win" | "loss" | "inconclusive"), guardrail}.
+## For "decrease" metrics a negative lift is good; "not_increase"/"not_decrease" are guardrails,
+## where the verdict reports harm ("loss" = the guardrail was breached).
+static func verdict(chance_to_win: float, expected_direction: String) -> Dictionary:
+	var p_up := clampf(chance_to_win, 0.0, 1.0)
+	var p_better := p_up
+	var guardrail := false
+	match expected_direction:
+		"decrease":
+			p_better = 1.0 - p_up
+		"not_increase":
+			p_better = 1.0 - p_up
+			guardrail = true
+		"not_decrease":
+			guardrail = true
+	var v := "inconclusive"
+	if guardrail:
+		# A guardrail only "fails" when it is very likely worse; otherwise it holds.
+		v = "loss" if p_better < LOSS_THRESHOLD else "ok"
+	elif p_better > WIN_THRESHOLD:
+		v = "win"
+	elif p_better < LOSS_THRESHOLD:
+		v = "loss"
+	return {"p_better": p_better, "verdict": v, "guardrail": guardrail}
+
+
+## "+12.4%" style formatting for a relative lift (0.124).
+static func format_lift(lift: float) -> String:
+	return "%s%.1f%%" % ["+" if lift >= 0.0 else "−", absf(lift) * 100.0]
+
+
 ## Parses "--liveforge-trait=key=value" style values: ints, floats and bools become typed.
 static func parse_scalar(s: String) -> Variant:
 	var t := s.strip_edges()

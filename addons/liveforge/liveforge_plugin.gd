@@ -38,6 +38,7 @@ func _enter_tree() -> void:
 	add_inspector_plugin(_inspector)
 	_dock = Dock.new()
 	_dock.name = "Liveforge"
+	_dock.admin = _admin
 	_add_dock(_dock)
 
 

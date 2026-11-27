@@ -113,6 +113,32 @@ func set_feature_value(env_key: String, feature_id: int, value: String, enabled:
 	return await request(HTTPClient.METHOD_PATCH, "environments/%s/featurestates/%d/" % [env_key, _state_ids[cache_key]], body)
 
 
+# --- Experimentation -------------------------------------------------------------------------------
+
+func list_experiments(env_key: String) -> Dictionary:
+	var res := await request(HTTPClient.METHOD_GET, "environments/%s/experiments/" % env_key)
+	if res["ok"]:
+		res["data"] = _results(res["data"])
+	return res
+
+
+## Asks Flagsmith to recompute results (allowed at most every 5 min; a refusal is not an error here).
+func refresh_results(env_key: String, experiment_id: int) -> Dictionary:
+	return await request(HTTPClient.METHOD_POST, "environments/%s/experiments/%d/results/refresh/" % [env_key, experiment_id])
+
+
+func get_results(env_key: String, experiment_id: int) -> Dictionary:
+	return await request(HTTPClient.METHOD_GET, "environments/%s/experiments/%d/results/" % [env_key, experiment_id])
+
+
+## Ends the experiment and rolls out the decision ("control" | "variant" | "disable"). Final.
+func complete_experiment(env_key: String, experiment_id: int, decision: String, variant_option_id := -1) -> Dictionary:
+	var body := {"rollout_decision": decision}
+	if decision == "variant":
+		body["rollout_variant"] = variant_option_id
+	return await request(HTTPClient.METHOD_POST, "environments/%s/experiments/%d/complete/" % [env_key, experiment_id], body)
+
+
 func _results(data: Variant) -> Array:
 	if data is Dictionary and data.get("results") is Array:
 		return data["results"]

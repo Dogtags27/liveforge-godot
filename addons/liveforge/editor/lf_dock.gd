@@ -5,6 +5,7 @@ extends VBoxContainer
 
 const S := preload("res://addons/liveforge/runtime/lf_settings.gd")
 const U := preload("res://addons/liveforge/runtime/lf_util.gd")
+const ResultsPanel := preload("res://addons/liveforge/editor/lf_results_panel.gd")
 const CREDENTIALS_PATH := "res://stack/.liveforge/credentials.json"
 const EDITOR_IDENTITY := "liveforge-editor"
 const DEFAULT_ENVIRONMENT := "Development"
@@ -12,6 +13,10 @@ const VALUE_PREVIEW_CHARS := 48
 
 enum Status { IDLE, BUSY, OK, WARN, ERROR }
 
+## Editor-only Admin API client, injected by the plugin.
+var admin: Node
+
+var _results_panel: VBoxContainer
 var _status_label: Label
 var _status_style: StyleBoxFlat
 var _endpoint_label: Label
@@ -70,14 +75,27 @@ func _build_ui() -> void:
 	actions.add_child(_make_button("", "ExternalLink", "Open the Flagsmith dashboard.", _open_dashboard))
 	add_child(actions)
 
-	add_child(HSeparator.new())
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = SIZE_EXPAND_FILL
+	add_child(tabs)
+	var flags_tab := VBoxContainer.new()
+	flags_tab.name = "Flags"
+	flags_tab.add_theme_constant_override("separation", int(6 * s))
+	tabs.add_child(flags_tab)
+	_results_panel = ResultsPanel.new()
+	_results_panel.name = "Experiments"
+	_results_panel.admin = admin
+	tabs.add_child(_results_panel)
+	tabs.tab_changed.connect(func(i: int) -> void:
+		if tabs.get_tab_control(i) == _results_panel:
+			_results_panel.load_experiments(false))
 
 	_search = LineEdit.new()
 	_search.placeholder_text = "Filter flags…"
 	_search.clear_button_enabled = true
 	_search.right_icon = get_theme_icon("Search", "EditorIcons")
 	_search.text_changed.connect(func(_t: String) -> void: _render())
-	add_child(_search)
+	flags_tab.add_child(_search)
 
 	_tree = Tree.new()
 	_tree.columns = 3
@@ -94,14 +112,14 @@ func _build_ui() -> void:
 	_tree.set_column_expand_ratio(2, 3)
 	_tree.size_flags_vertical = SIZE_EXPAND_FILL
 	_tree.custom_minimum_size.y = 180 * s
-	add_child(_tree)
+	flags_tab.add_child(_tree)
 
 	_empty = Label.new()
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty.add_theme_color_override("font_color", get_theme_color("font_readonly_color", "Editor"))
 	_empty.visible = false
-	add_child(_empty)
+	flags_tab.add_child(_empty)
 
 	_footer = Label.new()
 	_footer.add_theme_font_size_override("font_size", int(11 * s))
