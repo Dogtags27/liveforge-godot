@@ -78,6 +78,13 @@ try {
     $imported = Invoke-Step 'Godot import' { & $godot --headless --path $repo --import }
 
     if ($imported) {
+        # --import exits 0 even with broken scripts, and --check-only can't see autoloads, so a
+        # headless project scene compiles every project script (see test/parse_check/).
+        [void](Invoke-Step 'GDScript parse check' {
+            $ErrorActionPreference = 'Continue'
+            & $godot --headless --path $repo res://test/parse_check/parse_check.tscn 2>&1 |
+                ForEach-Object { "$_" } | Where-Object { $_ -match '\[parse_check\]' }
+        })
         [void](Invoke-Step 'GUT tests' {
             & $godot --headless --path $repo -s addons/gut/gut_cmdln.gd -gdir=res://test -ginclude_subdirs -gexit
         })

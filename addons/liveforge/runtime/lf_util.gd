@@ -250,6 +250,40 @@ static func classify(result: int, code: int) -> Delivery:
 	return Delivery.DROP
 
 
+## Encodes a Godot value as the string Flagsmith stores (the inverse of `coerce`).
+static func encode_value(v: Variant) -> String:
+	match typeof(v):
+		TYPE_BOOL:
+			return "true" if v else "false"
+		TYPE_FLOAT:
+			var f: float = v
+			return str(int(f)) if f == floor(f) and absf(f) < 9.0e15 else str(f)
+		TYPE_COLOR:
+			return "#" + (v as Color).to_html(true)
+		TYPE_VECTOR2:
+			return "%s, %s" % [v.x, v.y]
+		TYPE_VECTOR3:
+			return "%s, %s, %s" % [v.x, v.y, v.z]
+		TYPE_DICTIONARY, TYPE_ARRAY:
+			return JSON.stringify(v)
+	return str(v)
+
+
+## Flagsmith-friendly feature name for a bound property: "Boss" + "speed" → "boss_speed".
+static func suggest_feature_name(node_name: String, property: String) -> String:
+	return sanitize_feature_name(node_name.to_snake_case() + "_" + property.to_snake_case())
+
+
+## Lowercase letters, digits and single underscores only, with no leading/trailing underscore.
+static func sanitize_feature_name(raw: String) -> String:
+	var out := ""
+	for ch in raw.strip_edges().to_lower():
+		out += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") or ch == "_" else "_"
+	while out.contains("__"):
+		out = out.replace("__", "_")
+	return out.trim_prefix("_").trim_suffix("_")
+
+
 ## Parses "--liveforge-trait=key=value" style values: ints, floats and bools become typed.
 static func parse_scalar(s: String) -> Variant:
 	var t := s.strip_edges()

@@ -7,6 +7,8 @@ extends RefCounted
 const API_URL := "liveforge/connection/api_url"
 const WEB_API_URL := "liveforge/connection/web_api_url"
 const ENVIRONMENT_KEY := "liveforge/connection/environment_key"
+## Flagsmith project id (not secret). Editor tooling uses it to create features for bindings.
+const PROJECT_ID := "liveforge/connection/project_id"
 const REFRESH_INTERVAL := "liveforge/sync/refresh_interval_sec"
 const DEV_REFRESH_INTERVAL := "liveforge/sync/dev_refresh_interval_sec"
 const HOT_RELOAD_IN_DEBUG := "liveforge/sync/hot_reload_in_debug_builds"
@@ -20,6 +22,7 @@ const DEFAULTS := {
 	API_URL: "http://127.0.0.1:8000/api/v1/",
 	WEB_API_URL: "",
 	ENVIRONMENT_KEY: "",
+	PROJECT_ID: 0,
 	REFRESH_INTERVAL: 60.0,
 	DEV_REFRESH_INTERVAL: 2.0,
 	HOT_RELOAD_IN_DEBUG: true,
@@ -31,6 +34,7 @@ const HINTS := {
 	API_URL: "Self-hosted Flagsmith API, e.g. http://localhost:8000/api/v1/",
 	WEB_API_URL: "HTTPS API URL used by Web exports (browsers block http from https pages). Empty = use api_url.",
 	ENVIRONMENT_KEY: "Client-side environment key (public). Find it in Flagsmith › Environment settings › SDK keys.",
+	PROJECT_ID: "Flagsmith project id, used by the editor to create features for inspector bindings.",
 	REFRESH_INTERVAL: "Seconds between flag refreshes in release builds (±10% jitter).",
 	DEV_REFRESH_INTERVAL: "Seconds between refreshes in debug builds when hot reload is on.",
 	HOT_RELOAD_IN_DEBUG: "Poll fast in debug builds so dashboard changes appear within seconds.",

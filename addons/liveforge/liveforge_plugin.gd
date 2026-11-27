@@ -1,9 +1,12 @@
 @tool
 extends EditorPlugin
-## Liveforge editor plugin: registers settings and the `Liveforge` autoload, and adds the dock.
+## Liveforge editor plugin: registers settings and the `Liveforge` autoload, adds the dock and the
+## inspector "Bind to Flagsmith" panel, and owns the editor-only Admin API client.
 
 const S := preload("runtime/lf_settings.gd")
 const Dock := preload("editor/lf_dock.gd")
+const Admin := preload("editor/lf_admin.gd")
+const Inspector := preload("editor/lf_inspector.gd")
 const AUTOLOAD_NAME := "Liveforge"
 const AUTOLOAD_PATH := "res://addons/liveforge/runtime/liveforge.gd"
 ## EditorDock.DockSlot.DOCK_SLOT_RIGHT_UL (verified against Godot 4.7.2's ClassDB).
@@ -11,6 +14,8 @@ const DOCK_SLOT_RIGHT_UPPER := 4
 
 var _dock: Control
 var _dock_host: Node
+var _admin: Node
+var _inspector: EditorInspectorPlugin
 
 
 func _enable_plugin() -> void:
@@ -24,13 +29,26 @@ func _disable_plugin() -> void:
 
 func _enter_tree() -> void:
 	S.register_all()
+	_admin = Admin.new()
+	_admin.name = "LiveforgeAdmin"
+	add_child(_admin)
+	_inspector = Inspector.new()
+	_inspector.undo_redo = get_undo_redo()
+	_inspector.admin = _admin
+	add_inspector_plugin(_inspector)
 	_dock = Dock.new()
 	_dock.name = "Liveforge"
 	_add_dock(_dock)
 
 
 func _exit_tree() -> void:
+	if _inspector:
+		remove_inspector_plugin(_inspector)
+		_inspector = null
 	_remove_dock()
+	if _admin:
+		_admin.queue_free()
+		_admin = null
 
 
 ## Godot 4.6+ has `add_dock(EditorDock)`; older versions use the now-deprecated control docks.

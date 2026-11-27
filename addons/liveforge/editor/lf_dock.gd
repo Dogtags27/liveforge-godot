@@ -206,6 +206,7 @@ func _import_local_stack() -> void:
 	ProjectSettings.set_setting(S.API_URL, str(creds.get("api_url_internal", S.DEFAULTS[S.API_URL])))
 	ProjectSettings.set_setting(S.WEB_API_URL, str(creds.get("api_url", "")))
 	ProjectSettings.set_setting(S.ENVIRONMENT_KEY, str(env["client_key"]))
+	ProjectSettings.set_setting(S.PROJECT_ID, int(creds.get("project_id", 0)))
 	ProjectSettings.save()
 	# The admin key is for editor tooling only: EditorSettings, never project.godot.
 	var admin := str(creds.get("master_api_key", ""))

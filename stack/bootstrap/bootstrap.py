@@ -11,7 +11,7 @@ Steps:
   4. environments Development / Playtest / Production
   5. organisation master API key (persisted, shown only once by Flagsmith)
   6. "Flagsmith database" experimentation warehouse on every environment
-  7. seed features (player_speed, boss_speed, double_jump, patch_notes_enabled,
+  7. seed features (player_speed, boss_speed, dash_enabled, patch_notes_enabled,
      onboarding_style + keyed variant "learn_by_doing")
   8. write .liveforge/credentials.json
 
@@ -67,11 +67,11 @@ FEATURES: list[dict[str, Any]] = [
         "description": "Boss chase speed (px/s). Liveforge demo remote config.",
     },
     {
-        "name": "double_jump",
+        "name": "dash_enabled",
         "type": "STANDARD",
         "initial_value": None,
-        "default_enabled": False,
-        "description": "Enables the double jump ability.",
+        "default_enabled": True,
+        "description": "Patch Day: enables the player's dash ability.",
     },
     {
         "name": "patch_notes_enabled",

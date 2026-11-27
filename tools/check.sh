@@ -56,6 +56,9 @@ echo "Godot: $godot"
 "$godot" --version || { echo "Could not run '$godot --version'" >&2; exit 1; }
 
 if step "Godot import" "$godot" --headless --path "$repo" --import; then
+  # --import exits 0 even with broken scripts, and --check-only can't see autoloads, so a
+  # headless project scene compiles every project script (see test/parse_check/).
+  step "GDScript parse check" "$godot" --headless --path "$repo" res://test/parse_check/parse_check.tscn
   step "GUT tests" "$godot" --headless --path "$repo" -s addons/gut/gut_cmdln.gd \
     -gdir=res://test -ginclude_subdirs -gexit
 else
