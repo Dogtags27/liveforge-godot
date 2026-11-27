@@ -79,5 +79,72 @@ jobs:
         if: hashFiles('stack/docker-compose.yml') != ''
         run: |
           # Interpolation reads stack/.env; use the committed example in CI.
-          if [ ! -f stack/.env ] && [ -f stack/.env.example ]; then cp stack/.env.example stack/.env; fi
+          if [ ! -f stack/.env ] && [ -f stack/env.example ]; then cp stack/env.example stack/.env; fi
           docker compose -f stack/docker-compose.yml config --quiet
+
+  # End to end against REAL self-hosted Flagsmith: start the stack, let the bootstrap provision it,
+  # then run the headless Liveforge runtime (live flags + an accepted event batch) and the SDK-edge
+  # allow-list checks.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          zip="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSLO "$base/$zip"
+          curl -fsSLO "$base/SHA512-SUMS.txt"
+          grep -F "  $zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$zip"
+          rm -f "$zip" SHA512-SUMS.txt
+
+      - name: Set GODOT
+        run: echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Start self-hosted Flagsmith (docker compose) and bootstrap it
+        working-directory: stack
+        run: |
+          docker compose up -d
+          for i in $(seq 1 120); do
+            if [ -f .liveforge/credentials.json ] && [ "$(docker compose ps -a --format '{{.Service}} {{.State}}' | awk '$1=="bootstrap"{print $2}')" = "exited" ]; then break; fi
+            sleep 5
+          done
+          docker compose logs bootstrap | tail -n 25
+          test -f .liveforge/credentials.json
+
+      - name: Import project
+        run: "$GODOT" --headless --path . --import
+
+      - name: Smoke test (live flags + accepted events)
+        run: bash tools/smoke.sh Development
+
+      - name: SDK-only edge allow-list
+        run: |
+          key="$(jq -r '.environments.Playtest.client_key' stack/.liveforge/credentials.json)"
+          admin="$(jq -r '.master_api_key' stack/.liveforge/credentials.json)"
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          test "$(code http://127.0.0.1:8090/health)" = 200
+          test "$(code -H "X-Environment-Key: $key" 'http://127.0.0.1:8090/api/v1/identities/?identifier=ci')" = 200
+          test "$(code -H "Authorization: Api-Key $admin" http://127.0.0.1:8090/api/v1/projects/)" = 404
+          test "$(code http://127.0.0.1:8090/)" = 404
+          echo "SDK edge allow-list OK"
+
+      - name: Stack logs on failure
+        if: failure()
+        working-directory: stack
+        run: docker compose logs --tail=80
