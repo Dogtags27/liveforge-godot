@@ -143,6 +143,9 @@ Notes collected during research — keep only what you actually ran into:
 - `complete` with a rollout decision maps neatly to a "Ship winner" button.
 
 **Got in the way:**
+- **The coding-agent setup page's create body** (`experiment_rollout.enabled: true`) serves the variant as soon as the experiment is created, before `start`. Our no-skill baseline agent followed it and served the variant for about 85 s ([draft issue](docs/upstream-issue-rollout.md)).
+- **`srm_p_value` is always `null`** for experiments, because the expected split is read from the environment default ([draft issue](docs/upstream-issue-srm.md)).
+- **Mean metrics average over every exposed identity:** a player who never sent the event counts as 0. For a time-to-finish metric, completion leaks into the mean. This is worth documenting.
 - The docs disagree on self-hosted warehouses: one self-hosting page still mentions ClickHouse in compose, while compose now uses Postgres.
 - The CLI has no experiment or metric commands.
 - Segment-rule edits don't fire `FLAG_UPDATED`.

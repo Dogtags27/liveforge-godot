@@ -154,6 +154,8 @@ There were no changes to the hypothesis, metrics, allocation, bot profiles or de
 
 - **Bots, not people.** The quit-at-the-panel mechanism is part of the bot model (impatient readers, [BOT_MODEL.md](BOT_MODEL.md)). The result shows how the design interacts with that model, not human preference.
 - **Human cohort.** Human players, when the web build is public, are a separate, directional cohort.
+  - On the web, closing the tab never reaches the game, so `quit_before_room_1` isn't recorded for web players.
+  - Room-1 completion is still measured: an exposed player who never completes counts as not converted.
 - **One room, one session.** Retention is out of scope.
 - **Warehouse.** It is the Flagsmith-database warehouse, documented for trying out experimentation.
 
