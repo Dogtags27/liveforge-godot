@@ -1,0 +1,201 @@
+{
+  "model": "patch_day_bot",
+  "version": 2,
+  "source": "demo/patch_day/bots/bot_profiles.gd (GUT test test_patch_day_bot_profiles.gd keeps this file in sync)",
+  "chosen": "All parameters chosen a priori, before any experiment traffic; none tuned by comparing arms.",
+  "sampling": {
+    "seed": "hash(identity): Godot String.hash() of the session identity 'bot-<uuid4>'",
+    "profile": "one uniform draw u; novice if u < 0.35, casual if u < 0.80, else expert",
+    "parameters": "then each parameter, in 'params' order, uniform in the profile's [lo, hi], rounded to 0.001",
+    "behaviour_rngs": "motor noise and exploration use separate RNGs seeded with hash(identity + '/motor') and hash(identity + '/explore')"
+  },
+  "params": [
+    "reading_speed",
+    "patience",
+    "input_noise",
+    "reaction_delay",
+    "threat_radius",
+    "dash_trigger",
+    "curiosity"
+  ],
+  "units": {
+    "reading_speed": "words/s",
+    "patience": "s",
+    "input_noise": "0..1",
+    "reaction_delay": "s",
+    "threat_radius": "px",
+    "dash_trigger": "px",
+    "curiosity": "1/s"
+  },
+  "rationale": {
+    "share": "Most players of a free web demo are casual, a third are new to action games, a fifth are veterans.",
+    "reading_speed": "Words/s of on-screen text; adult silent reading is ~4 words/s, skimming veterans faster, novices slower.",
+    "patience": "Seconds without progress before quitting; web-demo players give up within tens of seconds, veterans persist longer.",
+    "input_noise": "0..1 steering error and hesitation; novices wobble and pause, experts are precise.",
+    "reaction_delay": "Seconds from something appearing on screen to acting on it; typical human visual reaction 0.15-0.5 s.",
+    "threat_radius": "Px at which the bot starts steering away from the boss; experienced players keep more distance.",
+    "dash_trigger": "Px at which a bot that knows the dash uses it to escape the boss; experts react earlier.",
+    "curiosity": "Probability per second of walking to the visible crystal before knowing the goal; shiny objects attract, veterans probe sooner.",
+    "explore_retarget_sec": "A wandering player picks a new spot to walk to every few seconds."
+  },
+  "profiles": {
+    "novice": {
+      "share": 0.35,
+      "ranges": {
+        "reading_speed": [
+          1.8,
+          3.2
+        ],
+        "patience": [
+          12.0,
+          30.0
+        ],
+        "input_noise": [
+          0.25,
+          0.45
+        ],
+        "reaction_delay": [
+          0.3,
+          0.5
+        ],
+        "threat_radius": [
+          55.0,
+          75.0
+        ],
+        "dash_trigger": [
+          45.0,
+          60.0
+        ],
+        "curiosity": [
+          0.08,
+          0.12
+        ]
+      }
+    },
+    "casual": {
+      "share": 0.45,
+      "ranges": {
+        "reading_speed": [
+          3.0,
+          4.5
+        ],
+        "patience": [
+          20.0,
+          45.0
+        ],
+        "input_noise": [
+          0.12,
+          0.25
+        ],
+        "reaction_delay": [
+          0.2,
+          0.32
+        ],
+        "threat_radius": [
+          75.0,
+          100.0
+        ],
+        "dash_trigger": [
+          55.0,
+          70.0
+        ],
+        "curiosity": [
+          0.16,
+          0.24
+        ]
+      }
+    },
+    "expert": {
+      "share": 0.2,
+      "ranges": {
+        "reading_speed": [
+          4.5,
+          7.0
+        ],
+        "patience": [
+          30.0,
+          75.0
+        ],
+        "input_noise": [
+          0.03,
+          0.1
+        ],
+        "reaction_delay": [
+          0.12,
+          0.2
+        ],
+        "threat_radius": [
+          95.0,
+          125.0
+        ],
+        "dash_trigger": [
+          60.0,
+          80.0
+        ],
+        "curiosity": [
+          0.28,
+          0.42
+        ]
+      }
+    }
+  },
+  "shared": {
+    "explore_retarget_sec": [
+      2.0,
+      4.0
+    ],
+    "progress_px": 24.0,
+    "goal_words": [
+      "crystal",
+      "portal"
+    ],
+    "dash_words": [
+      "dash"
+    ]
+  },
+  "perception": {
+    "observation": "demo/patch_day/bot_api.gd get_observation(): positions of player, boss, crystal (null once gone), portal, walls, spikes; portal drawn open; hearts and key slot shown in the HUD; visible UI text {modal_open, modal_text, prompts, toasts}. No flags, no experiment data.",
+    "delay": "everything except the bot's own avatar is perceived reaction_delay seconds late; nothing is perceived during the first reaction_delay seconds",
+    "actions": "move (vector), dash, confirm, sent through the same Input actions a human uses"
+  },
+  "reading_model": {
+    "rule": "visible text (the modal panel as one text, each prompt separately) is read at reading_speed; a text counts as read after it has been visible for words/reading_speed seconds in total",
+    "words": "whitespace-separated tokens (the panel's title and button included)",
+    "lost": "if a text disappears before it is read, the partial reading is lost",
+    "toasts": "patch-note toasts are not read"
+  },
+  "knowledge": {
+    "knows_goal": "false at spawn; true once a read text contains a goal word (crystal, portal). Guided: the panel. Learn-by-doing: 'Grab the crystal' or 'Portal open — go!'",
+    "knows_dash": "false at spawn; true once a read text contains 'dash'. Guided: the panel (when dash is enabled). Learn-by-doing: 'SPACE to dash'"
+  },
+  "decisions": {
+    "modal": "confirm once the panel is read (re-press every 0.6 s while it stays open); quit (reason modal) if the patience clock runs out first",
+    "knows_goal": "A* (16 px cells, boss-weighted) to the crystal while it is on screen, then to the portal",
+    "explore": "without knows_goal: walk to a random walkable cell, a new one every explore_retarget_sec or on arrival",
+    "curiosity": "without knows_goal: each second, probability curiosity of committing to walk to the visible crystal (until it is gone)",
+    "boss": "always steer away within threat_radius; dash when the boss is within dash_trigger, at most every 0.9 s, only if knows_dash",
+    "noise": "random steering offset up to input_noise, re-drawn every 0.12-0.45 s; hesitation with probability input_noise*0.02 per 1/60 s tick, lasting 0.1-0.4 s"
+  },
+  "patience_model": {
+    "clock": "one clock from the first perceived frame",
+    "progress": "path length to a known goal shrinks by progress_px below its best, or the crystal is picked up",
+    "not_progress": "reading, exploring, curious walking, dying and respawning",
+    "quit": "after patience seconds without progress; reason 'modal' if the panel is open, else 'patience'"
+  },
+  "session": {
+    "time_scale": 4,
+    "physics": "60 Hz in game time",
+    "cap_game_seconds": 240,
+    "cap_outcome": "timeout (counts as quit_before_room_1)"
+  },
+  "changelog": [
+    {
+      "version": 1,
+      "change": "first model: bots always navigated to the crystal and portal without reading anything; only the dash was learned from text. Gave learn_by_doing an unfair advantage. Replaced before any experiment traffic."
+    },
+    {
+      "version": 2,
+      "change": "information symmetry: knows_goal learned only from read text, exploration and curiosity until then, one patience clock in which reading and exploring are not progress."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://demo/patch_day/boss.gd" id="1_boss"]
+
+[node name="Boss" type="CharacterBody2D"]
+script = ExtResource("1_boss")
+metadata/_liveforge_bindings = {
+"speed": "boss_speed"
+}
