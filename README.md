@@ -50,9 +50,20 @@ Updated as we build; only verified items are ticked.
   - batched, de-duplicated, retrying event delivery with an offline queue.
 - [x] **End-to-end smoke test:** headless Godot gets live flags from the stack, and Flagsmith accepts its events (HTTP 202). The offline queue delivered an event saved by an earlier failed run.
 - [x] Editor dock: one-click **Import local stack**, plus a live flag list with experiment status.
-- [x] **13 unit tests / 659 asserts** on Godot 4.7.2 (GUT), plus CI.
-- [ ] Inspector **Bind to Flagsmith**, with live tuning of running builds
-- [ ] View as player (segments) · in-editor experiment results and **Ship winner** · export key guard
+- [x] Inspector **Bind to Flagsmith**:
+  - creates the Flagsmith feature (undoable, saved in the scene);
+  - gives you a live slider that updates running builds;
+  - verified live by `tools/admin_probe.ps1`.
+- [x] **View as player:** personas are evaluated by Flagsmith through transient identities. **Play as** runs the game as that persona with forced variants; event tracking is off in previews.
+- [x] **Experiments tab:**
+  - chance to beat control, lift with 95% CI (forest plot), sample sizes;
+  - verdicts follow Flagsmith's thresholds, with a sample-ratio-mismatch warning;
+  - **Ship winner** behind a confirmation dialog.
+- [x] **Export guard:** a file containing the admin key is left out of the build and the export fails. First-launch defaults are baked into the build.
+- [x] **Typed codegen:** `Flags.player_speed()` and friends, generated from the real project.
+- [x] **SDK-only public edge** for web builds: only identities, flags and events are reachable; admin and dashboard return 404 (verified).
+- [x] Debug overlay (F10) and a preview badge.
+- [x] **27 unit tests / 723 asserts** on Godot 4.7.2 (GUT), a real compile check of every script, and CI.
 - [ ] *Patch Day* demo game · variant-blind bot crowd · Track 1 experiment
 - [ ] `flagsmith-prove-it` Agent Skill with a measured token count
 
