@@ -88,6 +88,21 @@ FEATURES: list[dict[str, Any]] = [
         "description": "Shows the in-game patch notes panel.",
     },
     {
+        "name": "aa_check",
+        "type": "MULTIVARIATE",
+        "initial_value": "a",
+        "default_enabled": True,
+        "description": "A/A check for the onboarding experiment: exposed at the same moment, never read by the game (both arms identical).",
+        "mv_options": [
+            {
+                "key": "b",
+                "type": "unicode",
+                "string_value": "b",
+                "default_percentage_allocation": 0,
+            }
+        ],
+    },
+    {
         "name": "onboarding_style",
         "type": "MULTIVARIATE",
         "initial_value": "guided",  # the control value
