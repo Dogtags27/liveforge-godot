@@ -22,6 +22,7 @@ signal events_failed(code: int, message: String)
 const S := preload("res://addons/liveforge/runtime/lf_settings.gd")
 const U := preload("res://addons/liveforge/runtime/lf_util.gd")
 const EventQueue := preload("res://addons/liveforge/runtime/lf_events.gd")
+const Overlay := preload("res://addons/liveforge/runtime/lf_overlay.gd")
 
 const DATA_DIR := "user://liveforge"
 const CACHE_FILE := "user://liveforge/flags_cache.json"
@@ -116,6 +117,13 @@ func _ready() -> void:
 	_debounce_timer = _make_timer(refresh)
 
 	get_tree().node_added.connect(_on_node_added)
+
+	# Debug builds only: F10 overlay (and the preview badge). Never in release exports.
+	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
+		var overlay := Overlay.new()
+		overlay.name = "Overlay"
+		overlay.setup(self)
+		add_child(overlay)
 
 	if _use_cache:
 		_load_cache()
