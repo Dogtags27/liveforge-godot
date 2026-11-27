@@ -128,7 +128,8 @@ jobs:
           test -f .liveforge/credentials.json
 
       - name: Import project
-        run: "$GODOT" --headless --path . --import
+        run: |
+          "$GODOT" --headless --path . --import
 
       - name: Smoke test (live flags + accepted events)
         run: bash tools/smoke.sh Development
