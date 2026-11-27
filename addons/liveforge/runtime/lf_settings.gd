@@ -47,12 +47,32 @@ static func get_value(key: String) -> Variant:
 	return ProjectSettings.get_setting(key, DEFAULTS.get(key))
 
 
-## API base URL for this platform, always ending in a slash.
+## Baked into exported builds by the export plugin (e.g. the public SDK-edge URL for web builds).
+const BUILD_CONFIG_FILE := "res://liveforge_build.json"
+static var _build_config: Variant = null
+
+
+static func build_value(key: String) -> String:
+	if _build_config == null:
+		_build_config = {}
+		if FileAccess.file_exists(BUILD_CONFIG_FILE):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(BUILD_CONFIG_FILE))
+			if parsed is Dictionary:
+				_build_config = parsed
+	return str(_build_config.get(key, ""))
+
+
+## API base URL for this platform, always ending in a slash. Web builds prefer the URL baked in at
+## export time, then the web_api_url setting, then api_url.
 static func api_url() -> String:
 	var url := str(get_value(API_URL))
-	var web_url := str(get_value(WEB_API_URL))
-	if OS.has_feature("web") and not web_url.is_empty():
-		url = web_url
+	if OS.has_feature("web"):
+		var baked := build_value("web_api_url")
+		var web_url := str(get_value(WEB_API_URL))
+		if not baked.is_empty():
+			url = baked
+		elif not web_url.is_empty():
+			url = web_url
 	return normalize_url(url)
 
 

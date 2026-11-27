@@ -15,3 +15,24 @@
 	encode zstd gzip
 	reverse_proxy flagsmith:8000
 }
+
+# SDK-only edge (plain HTTP on :8090, published on 127.0.0.1 only). This is what you expose to the
+# internet for web builds (e.g. via `tools/public_edge.ps1`, a Cloudflare quick tunnel): it serves
+# ONLY what game clients call (identities, environment flags, experiment events, health), with the
+# client-key headers they use. The dashboard and the Admin API are never reachable through it.
+:8090 {
+	encode zstd gzip
+	@sdk {
+		path /api/v1/identities/ /api/v1/identities/* /api/v1/flags/ /api/v1/flags/* /api/v1/events /api/v1/events/ /health
+		method GET POST OPTIONS
+	}
+	handle @sdk {
+		reverse_proxy flagsmith:8000 {
+			header_up Host localhost
+			header_up -Authorization
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

@@ -10,7 +10,7 @@ You only need Docker (Docker Desktop on Windows/macOS).
 | `migrate-db` | Runs migrations, then exits (as upstream). |
 | `flagsmith` | API + dashboard on `http://localhost:8000` (bound to 127.0.0.1). |
 | `task-processor` | Background tasks: experiment results, exposures, webhooks. |
-| `caddy` | HTTPS on `https://localhost:8443` (local CA), or Let's Encrypt for a public domain. |
+| `caddy` | HTTPS on `https://localhost:8443` (local CA), or Let's Encrypt for a public domain. Also the **SDK-only edge** on `127.0.0.1:8090`. |
 | `bootstrap` | Creates the admin, org, project, environments, master API key and demo flags, then exits. |
 
 ## Quickstart
@@ -49,7 +49,7 @@ Seeded flags (in all three environments):
 |---|---|---|
 | `player_speed` | standard | enabled, value `220` (integer) |
 | `boss_speed` | standard | enabled, value `140` (integer) |
-| `double_jump` | standard | disabled |
+| `dash_enabled` | standard | enabled (replaces `double_jump`, which older stacks may still have) |
 | `patch_notes_enabled` | standard | enabled |
 | `onboarding_style` | multivariate | enabled, control `"guided"`; variant key `learn_by_doing` (value `"learn_by_doing"`, 0 % by default) |
 
@@ -90,6 +90,36 @@ loaded from `caddy-root.crt`. The project setting `network/tls/certificate_bundl
 Web exports go through the browser, so they use the OS/browser trust from above.
 
 To skip HTTPS entirely for desktop-only development, just use `http://localhost:8000`.
+
+## Letting web players reach it: the SDK-only edge
+
+Players of a web build on itch.io or GitHub Pages can't reach `localhost`. Exposing Flagsmith itself
+would also expose the dashboard and the Admin API. Caddy therefore serves a second, **SDK-only** site on
+`127.0.0.1:8090`. It allows only what game clients call:
+
+- `GET`/`POST /api/v1/identities/`
+- `GET /api/v1/flags/`
+- `POST /api/v1/events`
+- `/health`
+
+Everything else returns `404`: the dashboard, every admin endpoint (even with a valid admin key), and
+any `DELETE`. Verified:
+
+| Request through `:8090` | Result |
+|---|---|
+| `/health`, identities, flags | 200 |
+| events | 202 |
+| `/api/v1/projects/` with admin key | 404 |
+| `/api/v1/environments/<key>/featurestates/` with admin key | 404 |
+| `/` (dashboard) | 404 |
+| `DELETE /api/v1/identities/` | 404 |
+
+To give it a public HTTPS URL without an account or a server, run
+`powershell -ExecutionPolicy Bypass -File tools/public_edge.ps1`. It starts a Cloudflare quick tunnel to
+`:8090` only and writes the URL to `.liveforge/public_edge.json`. Then
+`tools/export_web.ps1` bakes that URL into the web build. The URL changes on each start and lasts as
+long as your machine and the tunnel run. Stop it with `tools/public_edge.ps1 -Stop`. For a durable
+setup, use a public deployment (below).
 
 ## Public deployment (real Let's Encrypt certificate)
 

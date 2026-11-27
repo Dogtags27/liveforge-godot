@@ -23,10 +23,14 @@ static func contains_secret(bytes: PackedByteArray, secret: String) -> bool:
 	return not secret.is_empty() and bytes.get_string_from_utf8().contains(secret)
 
 
-func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
+func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
 	var es := EditorInterface.get_editor_settings()
 	_admin_key = str(es.get_setting(S.ADMIN_KEY_EDITOR)) if es.has_setting(S.ADMIN_KEY_EDITOR) else ""
 	_leaks.clear()
+	# Web builds can be pointed at a public SDK-only edge at export time (tools/export_web.ps1).
+	var web_api := OS.get_environment("LIVEFORGE_WEB_API_URL")
+	if "web" in features and not web_api.is_empty():
+		add_file(S.BUILD_CONFIG_FILE, JSON.stringify({"web_api_url": web_api}).to_utf8_buffer(), false)
 	if FileAccess.file_exists(SNAPSHOT_PATH):
 		var bytes := FileAccess.get_file_as_bytes(SNAPSHOT_PATH)
 		if contains_secret(bytes, _admin_key):
