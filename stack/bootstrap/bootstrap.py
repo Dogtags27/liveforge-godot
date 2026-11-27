@@ -74,6 +74,13 @@ FEATURES: list[dict[str, Any]] = [
         "description": "Patch Day: enables the player's dash ability.",
     },
     {
+        "name": "live_event",
+        "type": "STANDARD",
+        "initial_value": None,
+        "default_enabled": False,
+        "description": "Live event content (JSON). Off by default; switched on by the live_event_window segment at each player's local midnight.",
+    },
+    {
         "name": "patch_notes_enabled",
         "type": "STANDARD",
         "initial_value": None,
@@ -464,6 +471,65 @@ def ensure_mv_option(
     )
 
 
+# --------------------------------------------------------------------------- live event
+
+# A live event switches on at each player's LOCAL midnight with no scheduler: the Godot runtime
+# sends a `local_day` trait (days since 1970-01-01 in the player's time zone) and this segment
+# matches a range of days. Configure with LIVEFORGE_EVENT_START / LIVEFORGE_EVENT_END (YYYY-MM-DD).
+EVENT_FEATURE = "live_event"
+EVENT_SEGMENT = "live_event_window"
+EVENT_START = os.environ.get("LIVEFORGE_EVENT_START", "2026-11-28")
+EVENT_END = os.environ.get("LIVEFORGE_EVENT_END", "2026-11-29")
+EVENT_VALUE = os.environ.get(
+    "LIVEFORGE_EVENT_VALUE",
+    json.dumps({"title": "Toggle Wars Weekend", "banner": "Double crystals all weekend!", "crystal_multiplier": 2}),
+)
+
+
+def local_day(iso_date: str) -> int:
+    return (datetime.strptime(iso_date, "%Y-%m-%d").date() - datetime(1970, 1, 1).date()).days
+
+
+def ensure_event_segment(auth: str, project_id: int) -> int:
+    base = f"projects/{project_id}/segments/"
+    for seg in list_all(base, auth):
+        if seg.get("name") == EVENT_SEGMENT:
+            say(f"segment {EVENT_SEGMENT}", f"exists (id {seg['id']}; edit its days in the dashboard)")
+            return int(seg["id"])
+    start, end = local_day(EVENT_START), local_day(EVENT_END)
+    body = {
+        "name": EVENT_SEGMENT,
+        "project": project_id,
+        "description": f"Live event window {EVENT_START}..{EVENT_END} in each player's local time (trait local_day).",
+        "rules": [{
+            "type": "ALL",
+            "rules": [
+                {"type": "ANY", "conditions": [{"property": "local_day", "operator": "GREATER_THAN_INCLUSIVE", "value": str(start)}]},
+                {"type": "ANY", "conditions": [{"property": "local_day", "operator": "LESS_THAN_INCLUSIVE", "value": str(end)}]},
+            ],
+            "conditions": [],
+        }],
+    }
+    seg = call("POST", base, body, auth)
+    say(f"segment {EVENT_SEGMENT}", f"created (id {seg['id']}, local_day {start}..{end})")
+    return int(seg["id"])
+
+
+def ensure_event_override(auth: str, env: dict[str, Any], feature_id: int, segment_id: int) -> None:
+    label = f'  event override "{env["name"]}"'
+    existing = list_all(f"features/feature-segments/?environment={env['id']}&feature={feature_id}", auth)
+    if any(int(fs.get("segment", -1)) == segment_id for fs in existing):
+        say(label, "exists")
+        return
+    body = {
+        "enabled": True,
+        "feature_state_value": {"type": "unicode", "string_value": EVENT_VALUE},
+        "feature_segment": {"segment": segment_id},
+    }
+    call("POST", f"environments/{env['api_key']}/features/{feature_id}/create-segment-override/", body, auth)
+    say(label, "created (on for players inside the window)")
+
+
 def copy_caddy_root_cert() -> str | None:
     if DOMAIN:
         return None  # public mode uses Let's Encrypt
@@ -546,7 +612,10 @@ def main() -> None:
 
     for env in environments.values():
         ensure_warehouse(auth, env)
-    ensure_features(auth, project["id"])
+    feature_ids = ensure_features(auth, project["id"])
+    segment_id = ensure_event_segment(auth, project["id"])
+    for env in environments.values():
+        ensure_event_override(auth, env, feature_ids[EVENT_FEATURE], segment_id)
     credentials["caddy_root_cert"] = copy_caddy_root_cert()
     save_credentials(credentials)
     self_check(environments["Development"])

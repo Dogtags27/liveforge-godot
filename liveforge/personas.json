@@ -10,6 +10,16 @@
 		"traits": {"platform": "Windows", "playtime_min": 900, "sessions": 40, "cohort": "preview"}
 	},
 	{
+		"name": "Live event: player where it's already Sat Nov 28",
+		"identity": "persona-event-saturday",
+		"traits": {"local_day": 20785, "cohort": "preview"}
+	},
+	{
+		"name": "Live event: player where it's still Fri Nov 27",
+		"identity": "persona-event-friday",
+		"traits": {"local_day": 20784, "cohort": "preview"}
+	},
+	{
 		"name": "Preview onboarding: guided (control)",
 		"identity": "persona-onboarding-guided",
 		"traits": {"cohort": "preview"},
