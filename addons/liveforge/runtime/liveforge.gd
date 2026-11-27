@@ -70,7 +70,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
 	api_url = S.api_url()
-	environment_key = str(S.get_value(S.ENVIRONMENT_KEY))
+	environment_key = S.environment_key()
 	var overrides := _cmdline_overrides()
 	if overrides.has("api_url"):
 		api_url = S.normalize_url(str(overrides["api_url"]))

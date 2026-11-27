@@ -23,14 +23,31 @@ static func contains_secret(bytes: PackedByteArray, secret: String) -> bool:
 	return not secret.is_empty() and bytes.get_string_from_utf8().contains(secret)
 
 
+## Content of res://liveforge_build.json for this export (pure, for tests), from the environment
+## variables tools/export_web.ps1 sets:
+##   LIVEFORGE_WEB_API_URL      the public SDK-only edge for web builds
+##   LIVEFORGE_ENVIRONMENT_KEY  the client key, used when Project Settings has none
+## A key equal to the admin key is never baked. {} = nothing to bake.
+static func build_config(features: PackedStringArray, web_api: String, env_key: String, admin_key: String) -> Dictionary:
+	var config := {}
+	if "web" in features and not web_api.strip_edges().is_empty():
+		config["web_api_url"] = web_api.strip_edges()
+	var key := env_key.strip_edges()
+	if not key.is_empty() and key != admin_key.strip_edges():
+		config["environment_key"] = key
+	return config
+
+
 func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
 	var es := EditorInterface.get_editor_settings()
 	_admin_key = str(es.get_setting(S.ADMIN_KEY_EDITOR)) if es.has_setting(S.ADMIN_KEY_EDITOR) else ""
 	_leaks.clear()
-	# Web builds can be pointed at a public SDK-only edge at export time (tools/export_web.ps1).
-	var web_api := OS.get_environment("LIVEFORGE_WEB_API_URL")
-	if "web" in features and not web_api.is_empty():
-		add_file(S.BUILD_CONFIG_FILE, JSON.stringify({"web_api_url": web_api}).to_utf8_buffer(), false)
+	var env_key := OS.get_environment("LIVEFORGE_ENVIRONMENT_KEY")
+	if not _admin_key.is_empty() and env_key.strip_edges() == _admin_key.strip_edges():
+		_leaks.append("LIVEFORGE_ENVIRONMENT_KEY")
+	var config := build_config(features, OS.get_environment("LIVEFORGE_WEB_API_URL"), env_key, _admin_key)
+	if not config.is_empty():
+		add_file(S.BUILD_CONFIG_FILE, JSON.stringify(config).to_utf8_buffer(), false)
 	if FileAccess.file_exists(SNAPSHOT_PATH):
 		var bytes := FileAccess.get_file_as_bytes(SNAPSHOT_PATH)
 		if contains_secret(bytes, _admin_key):

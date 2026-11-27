@@ -1,7 +1,10 @@
 # Exports the Web build (Godot 4.7, no threads, so it runs on itch.io / GitHub Pages without special
-# headers) to build/web/ and zips it for upload. The runtime's web API URL is baked in at export time:
-#   -ApiUrl https://…/api/v1/   or the public edge from tools/public_edge.ps1 (default).
-param([string]$ApiUrl = "", [switch]$Debug)
+# headers) to build/web/ and zips it for upload. Baked in at export time (res://liveforge_build.json):
+#   -ApiUrl https://…/api/v1/    or the public edge from tools/public_edge.ps1 (default)
+#   -Environment Development     whose CLIENT key to use, from stack/.liveforge/credentials.json, when
+#                                Project Settings has none. Development hosts the Track 1 experiment.
+# Only the client key is read; client keys are public by design. The admin key is never touched.
+param([string]$ApiUrl = "", [string]$Environment = "Development", [switch]$Debug)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $ApiUrl) {
@@ -9,6 +12,14 @@ if (-not $ApiUrl) {
     if (Test-Path $state) { $ApiUrl = (Get-Content $state -Raw | ConvertFrom-Json).api_url }
 }
 if (-not $ApiUrl) { Write-Warning "No -ApiUrl and no public edge running: the build will use web_api_url from Project Settings." }
+$envKey = ""
+$creds = Join-Path $root "stack\.liveforge\credentials.json"
+if (Test-Path $creds) {
+    $envs = (Get-Content $creds -Raw | ConvertFrom-Json).environments
+    if ($envs.$Environment) { $envKey = $envs.$Environment.client_key }
+    else { Write-Error "No environment '$Environment' in credentials.json" }
+}
+if (-not $envKey) { Write-Warning "No client key found: the build will use environment_key from Project Settings." }
 
 $godot = $env:GODOT
 if (-not $godot) {
@@ -21,12 +32,14 @@ $out = Join-Path $root "build\web"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:LIVEFORGE_WEB_API_URL = $ApiUrl
+$env:LIVEFORGE_ENVIRONMENT_KEY = $envKey
 try {
     $mode = if ($Debug) { "--export-debug" } else { "--export-release" }
     & $godot --headless --path $root $mode "Web" (Join-Path $out "index.html")
     $code = $LASTEXITCODE
 } finally {
     Remove-Item Env:LIVEFORGE_WEB_API_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:LIVEFORGE_ENVIRONMENT_KEY -ErrorAction SilentlyContinue
 }
 if ($code -ne 0 -or -not (Test-Path (Join-Path $out "index.html"))) { Write-Error "Web export failed (exit $code)" }
 $zip = Join-Path $root "build\liveforge-web.zip"
@@ -35,3 +48,4 @@ Compress-Archive -Path (Join-Path $out "*") -DestinationPath $zip
 Write-Host "Web build: $out"
 Write-Host "Upload zip: $zip"
 if ($ApiUrl) { Write-Host "Web API URL baked in: $ApiUrl" }
+if ($envKey) { Write-Host "Client key baked in: the $Environment environment's" }

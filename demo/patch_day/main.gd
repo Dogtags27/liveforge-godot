@@ -43,7 +43,16 @@ func _ready() -> void:
 		_bot.configure()
 		_start_room()
 	else:
+		_tag_cohort()
 		_show_title()
+
+
+## Pre-registration: real players carry `cohort=human` (bots get `cohort=bot` from bots/crowd.py,
+## editor previews `cohort=preview`). Debug builds are the team's own test runs: `cohort=dev`.
+## A cohort given on the command line or by a preview persona is kept.
+func _tag_cohort() -> void:
+	if not Liveforge.get_traits().has("cohort"):
+		Liveforge.set_trait("cohort", "dev" if OS.is_debug_build() else "human")
 
 
 func _setup_display() -> void:

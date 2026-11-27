@@ -62,6 +62,13 @@ static func build_value(key: String) -> String:
 	return str(_build_config.get(key, ""))
 
 
+## The client (environment) key: Project Settings, else the key baked in at export time
+## (LIVEFORGE_ENVIRONMENT_KEY, see tools/export_web.ps1). Client keys are public by design.
+static func environment_key() -> String:
+	var key := str(get_value(ENVIRONMENT_KEY)).strip_edges()
+	return key if not key.is_empty() else build_value("environment_key")
+
+
 ## API base URL for this platform, always ending in a slash. Web builds prefer the URL baked in at
 ## export time, then the web_api_url setting, then api_url.
 static func api_url() -> String:
