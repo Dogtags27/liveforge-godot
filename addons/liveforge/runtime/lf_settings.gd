@@ -1,0 +1,81 @@
+@tool
+extends RefCounted
+## Project-setting keys and defaults shared by the Liveforge runtime and the editor plugin.
+## The client environment key is public by design (it ships in builds). The admin key is
+## stored in EditorSettings only, so it can never end up in project.godot or an export.
+
+const API_URL := "liveforge/connection/api_url"
+const WEB_API_URL := "liveforge/connection/web_api_url"
+const ENVIRONMENT_KEY := "liveforge/connection/environment_key"
+const REFRESH_INTERVAL := "liveforge/sync/refresh_interval_sec"
+const DEV_REFRESH_INTERVAL := "liveforge/sync/dev_refresh_interval_sec"
+const HOT_RELOAD_IN_DEBUG := "liveforge/sync/hot_reload_in_debug_builds"
+const EVENTS_ENABLED := "liveforge/events/enabled"
+const FLUSH_INTERVAL := "liveforge/events/flush_interval_sec"
+
+## EditorSettings key (never a project setting).
+const ADMIN_KEY_EDITOR := "liveforge/admin_api_key"
+
+const DEFAULTS := {
+	API_URL: "http://127.0.0.1:8000/api/v1/",
+	WEB_API_URL: "",
+	ENVIRONMENT_KEY: "",
+	REFRESH_INTERVAL: 60.0,
+	DEV_REFRESH_INTERVAL: 2.0,
+	HOT_RELOAD_IN_DEBUG: true,
+	EVENTS_ENABLED: true,
+	FLUSH_INTERVAL: 10.0,
+}
+
+const HINTS := {
+	API_URL: "Self-hosted Flagsmith API, e.g. http://localhost:8000/api/v1/",
+	WEB_API_URL: "HTTPS API URL used by Web exports (browsers block http from https pages). Empty = use api_url.",
+	ENVIRONMENT_KEY: "Client-side environment key (public). Find it in Flagsmith › Environment settings › SDK keys.",
+	REFRESH_INTERVAL: "Seconds between flag refreshes in release builds (±10% jitter).",
+	DEV_REFRESH_INTERVAL: "Seconds between refreshes in debug builds when hot reload is on.",
+	HOT_RELOAD_IN_DEBUG: "Poll fast in debug builds so dashboard changes appear within seconds.",
+	EVENTS_ENABLED: "Send experiment exposures and custom events to Flagsmith.",
+	FLUSH_INTERVAL: "Seconds between event batch flushes.",
+}
+
+
+static func get_value(key: String) -> Variant:
+	return ProjectSettings.get_setting(key, DEFAULTS.get(key))
+
+
+## API base URL for this platform, always ending in a slash.
+static func api_url() -> String:
+	var url := str(get_value(API_URL))
+	var web_url := str(get_value(WEB_API_URL))
+	if OS.has_feature("web") and not web_url.is_empty():
+		url = web_url
+	return normalize_url(url)
+
+
+## Ensures a trailing slash and, outside browsers, maps `localhost` to 127.0.0.1: Godot resolves
+## localhost to IPv6 ::1 first, while Docker publishes ports on IPv4, so requests would hang.
+static func normalize_url(url: String) -> String:
+	var u := url.strip_edges()
+	if not OS.has_feature("web"):
+		u = u.replace("://localhost:", "://127.0.0.1:").replace("://localhost/", "://127.0.0.1/")
+	return u if u.ends_with("/") else u + "/"
+
+
+## Registers every setting (with defaults and tooltips) so it shows in Project Settings › Liveforge.
+static func register_all() -> void:
+	var changed := false
+	for key: String in DEFAULTS:
+		var default: Variant = DEFAULTS[key]
+		if not ProjectSettings.has_setting(key):
+			ProjectSettings.set_setting(key, default)
+			changed = true
+		ProjectSettings.set_initial_value(key, default)
+		ProjectSettings.add_property_info({
+			"name": key,
+			"type": typeof(default),
+			"hint": PROPERTY_HINT_NONE,
+			"hint_string": HINTS.get(key, ""),
+		})
+		ProjectSettings.set_as_basic(key, true)
+	if changed:
+		ProjectSettings.save()

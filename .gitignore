@@ -1,0 +1,28 @@
+# Godot 4 (keep *.import and *.uid files tracked)
+.godot/
+/android/
+*.translation
+
+# Export / build output
+build/
+exports/
+
+# Local tooling (Godot binaries etc.)
+.tools/
+
+# Self-hosted stack: secrets and local state
+stack/.env
+stack/.liveforge/
+
+# flagsmith-prove-it skill state
+.flagsmith-prove-it/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*~

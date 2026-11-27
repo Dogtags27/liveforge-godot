@@ -1,0 +1,2 @@
+# Godot 4 default: normalize line endings to LF (keeps tools/check.sh runnable on Linux/CI).
+* text=auto eol=lf

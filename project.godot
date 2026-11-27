@@ -1,0 +1,33 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Liveforge"
+config/description="Open-source live-ops for Godot on self-hosted Flagsmith. Demo project: Patch Day."
+config/version="0.1.0"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+Liveforge="*res://addons/liveforge/runtime/liveforge.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/liveforge/plugin.cfg")
+
+[liveforge]
+
+connection/web_api_url="https://localhost:8443/api/v1/"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

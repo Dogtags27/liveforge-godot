@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          zip="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSLO "$base/$zip"
+          curl -fsSLO "$base/SHA512-SUMS.txt"
+          grep -F "  $zip" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$zip"
+          rm -f "$zip" SHA512-SUMS.txt
+
+      - name: Set GODOT
+        run: |
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Godot version
+        run: |
+          "$GODOT" --version
+
+      - name: Import project
+        run: |
+          "$GODOT" --headless --path . --import
+
+      - name: GUT tests
+        run: |
+          "$GODOT" --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://test -ginclude_subdirs -gexit
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Python syntax check
+        run: |
+          dirs=()
+          for d in stack tools bots skills; do if [ -d "$d" ]; then dirs+=("$d"); fi; done
+          if [ ${#dirs[@]} -eq 0 ]; then echo "No Python dirs; skipping."; exit 0; fi
+          find "${dirs[@]}" -type f -name '*.py' -not -path '*/__pycache__/*' -print0 \
+            | xargs -0 -r -t python -I -X pycache_prefix="$RUNNER_TEMP/pycache" -m py_compile
+
+      - name: Validate docker compose
+        if: hashFiles('stack/docker-compose.yml') != ''
+        run: |
+          # Interpolation reads stack/.env; use the committed example in CI.
+          if [ ! -f stack/.env ] && [ -f stack/.env.example ]; then cp stack/.env.example stack/.env; fi
+          docker compose -f stack/docker-compose.yml config --quiet

@@ -1,0 +1,160 @@
+# Liveforge self-hosted Flagsmith stack.
+# Based on Flagsmith's upstream docker-compose.yml (main @ 98fa536), pinned to v2.295.2.
+#
+#   docker compose up -d        -> Flagsmith + HTTPS proxy + one-shot bootstrap
+#   cat .liveforge/credentials.json
+#
+# Every setting below can be overridden from ./.env (see .env.example).
+# Without a .env file the insecure development defaults are used.
+
+name: liveforge
+
+x-flagsmith-image: &flagsmith-image flagsmith/flagsmith:2.295.2
+
+x-flagsmith-env: &flagsmith-env
+  # All API variables: https://docs.flagsmith.com/deployment/locally-api#environment-variables
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-liveforge-dev-db-password}@postgres:5432/flagsmith
+  USE_POSTGRES_FOR_ANALYTICS: 'true'
+  ENVIRONMENT: production
+  DJANGO_ALLOWED_HOSTS: '*'
+  FLAGSMITH_DOMAIN: ${LIVEFORGE_DOMAIN:-localhost:${LIVEFORGE_HTTP_PORT:-8000}}
+  DJANGO_CSRF_TRUSTED_ORIGINS: https://${LIVEFORGE_DOMAIN:-localhost:8443},https://localhost:${LIVEFORGE_HTTPS_PORT:-8443},http://localhost:${LIVEFORGE_HTTP_PORT:-8000}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-liveforge-insecure-dev-secret-change-me}
+  WAREHOUSE_CREDENTIALS_SECRET: ${WAREHOUSE_CREDENTIALS_SECRET:-liveforge-insecure-dev-warehouse-secret-change-me}
+  # The bootstrap container creates the first admin over the signup API, so the
+  # unauthenticated /api/v1/users/init/ shortcut is not needed.
+  ALLOW_ADMIN_INITIATION_VIA_URL: 'false'
+  # Set PREVENT_SIGNUP=true in .env after the first bootstrap on a public server.
+  PREVENT_SIGNUP: ${PREVENT_SIGNUP:-false}
+  TASK_RUN_METHOD: TASK_PROCESSOR
+  PROMETHEUS_ENABLED: 'true'
+  # Experimentation, with SDK events stored in this Postgres database
+  # (the bootstrap enables the "Flagsmith database" warehouse per environment).
+  EXPERIMENTATION_ENABLED: 'true'
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+services:
+  postgres:
+    image: postgres:15.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-liveforge-dev-db-password}
+      POSTGRES_DB: flagsmith
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -d flagsmith -U postgres']
+      interval: 2s
+      timeout: 2s
+      retries: 20
+      start_period: 20s
+
+  migrate-db:
+    image: *flagsmith-image
+    command:
+      - migrate
+    environment:
+      <<: *flagsmith-env
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  flagsmith:
+    image: *flagsmith-image
+    restart: unless-stopped
+    command:
+      - serve
+    environment:
+      <<: *flagsmith-env
+    ports:
+      # API + dashboard over plain HTTP, for desktop development.
+      # Bound to localhost only; set LIVEFORGE_HTTP_BIND=0.0.0.0 to expose it on your LAN.
+      # Change the host port with LIVEFORGE_HTTP_PORT.
+      - ${LIVEFORGE_HTTP_BIND:-127.0.0.1}:${LIVEFORGE_HTTP_PORT:-8000}:8000
+    healthcheck:
+      test: ['CMD', 'flagsmith', 'healthcheck', 'http', '/health', '--timeout', '5']
+      interval: 5s
+      timeout: 10s
+      retries: 60
+      start_period: 30s
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+
+  task-processor:
+    image: *flagsmith-image
+    restart: unless-stopped
+    command: run-task-processor
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # Local mode (default): https://localhost:8443 with Caddy's internal CA.
+    # Public mode: set LIVEFORGE_DOMAIN (and LIVEFORGE_HTTPS_PORT=443) for a Let's Encrypt certificate.
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$${LIVEFORGE_DOMAIN}" ]; then
+          export LIVEFORGE_SITE_ADDRESS="$${LIVEFORGE_DOMAIN}" LIVEFORGE_TLS_DIRECTIVE=""
+          export LIVEFORGE_DEFAULT_SNI="$${LIVEFORGE_DOMAIN}"
+          echo "liveforge: serving https://$${LIVEFORGE_DOMAIN} with a Let's Encrypt certificate"
+        else
+          export LIVEFORGE_SITE_ADDRESS="localhost, 127.0.0.1" LIVEFORGE_TLS_DIRECTIVE="tls internal"
+          export LIVEFORGE_DEFAULT_SNI="127.0.0.1"
+          echo "liveforge: serving https://localhost:$${LIVEFORGE_HTTPS_PORT} with Caddy's local CA"
+        fi
+        if [ -n "$${LIVEFORGE_ACME_EMAIL}" ]; then
+          export LIVEFORGE_EMAIL_DIRECTIVE="email $${LIVEFORGE_ACME_EMAIL}"
+        else
+          export LIVEFORGE_EMAIL_DIRECTIVE=""
+        fi
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    environment:
+      LIVEFORGE_DOMAIN: ${LIVEFORGE_DOMAIN:-}
+      LIVEFORGE_ACME_EMAIL: ${LIVEFORGE_ACME_EMAIL:-}
+      LIVEFORGE_HTTPS_PORT: ${LIVEFORGE_HTTPS_PORT:-8443}
+    ports:
+      - ${LIVEFORGE_HTTPS_PORT:-8443}:443
+      - ${LIVEFORGE_HTTPS_PORT:-8443}:443/udp
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - flagsmith
+
+  bootstrap:
+    image: python:3.12-alpine
+    restart: 'no'
+    command: ['python', '-u', '/bootstrap/bootstrap.py']
+    environment:
+      FLAGSMITH_URL: http://flagsmith:8000
+      FLAGSMITH_EXPECTED_VERSION: 2.295.2
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-liveforge-change-me}
+      LIVEFORGE_DOMAIN: ${LIVEFORGE_DOMAIN:-}
+      LIVEFORGE_HTTPS_PORT: ${LIVEFORGE_HTTPS_PORT:-8443}
+      LIVEFORGE_HTTP_PORT: ${LIVEFORGE_HTTP_PORT:-8000}
+      LIVEFORGE_CREDENTIALS_DIR: /liveforge
+      CADDY_ROOT_CERT: /caddy-data/caddy/pki/authorities/local/root.crt
+    volumes:
+      - ./bootstrap:/bootstrap:ro
+      - ./.liveforge:/liveforge
+      - caddy_data:/caddy-data:ro
+    depends_on:
+      flagsmith:
+        condition: service_healthy
+      caddy:
+        condition: service_started

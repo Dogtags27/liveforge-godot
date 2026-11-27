@@ -1,0 +1,264 @@
+@tool
+extends RefCounted
+## Pure helpers for the Liveforge runtime and editor. No scene-tree access, so they are cheap to
+## unit test and safe to call from anywhere. Wire formats follow Flagsmith's JS SDK (see API_NOTES.md).
+
+const SDK_NAME := "liveforge-godot"
+const SDK_VERSION := "0.1.0"
+const DAY_SECONDS := 86400.0
+## Flagsmith rejects events older than 10 days; drop persisted ones a little earlier.
+const MAX_EVENT_AGE_MS := 820_800_000
+const EXPOSURE_EVENT := "$flag_exposure"
+
+enum Delivery { OK, RETRY, DROP, DISABLE }
+
+
+static func user_agent() -> String:
+	return "%s/%s" % [SDK_NAME, SDK_VERSION]
+
+
+static func headers(environment_key: String) -> PackedStringArray:
+	return PackedStringArray([
+		"X-Environment-Key: " + environment_key,
+		"Content-Type: application/json; charset=utf-8",
+		"Flagsmith-SDK-User-Agent: " + user_agent(),
+	])
+
+
+## RFC 4122 version-4 UUID from 16 cryptographically random bytes.
+static func uuid4() -> String:
+	var b := Crypto.new().generate_random_bytes(16)
+	b[6] = (b[6] & 0x0F) | 0x40
+	b[8] = (b[8] & 0x3F) | 0x80
+	var h := b.hex_encode()
+	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
+
+
+## Days since the Unix epoch in the player's local time zone. Live events use it in segment rules
+## (`local_day >= X`), so they switch on at each player's local midnight with no scheduler.
+static func local_day(unix_seconds: float, tz_bias_minutes: int) -> int:
+	return int(floor((unix_seconds + tz_bias_minutes * 60.0) / DAY_SECONDS))
+
+
+static func now_ms() -> int:
+	return int(Time.get_unix_time_from_system() * 1000.0)
+
+
+## JSON numbers may arrive as floats; keep whole numbers as ints so comparisons stay type-stable.
+static func normalize_number(v: Variant) -> Variant:
+	if v is float and is_finite(v) and v == floor(v) and absf(v) < 9.0e15:
+		return int(v)
+	return v
+
+
+## One flag from the identities response → compact Dictionary.
+static func parse_flag(raw: Dictionary) -> Dictionary:
+	var feature: Variant = raw.get("feature", {})
+	if not (feature is Dictionary):
+		feature = {}
+	var exp_id := -1
+	var in_exp := false
+	var meta: Variant = raw.get("metadata")
+	if meta is Dictionary:
+		var experiment: Variant = meta.get("experiment")
+		if experiment is Dictionary:
+			exp_id = int(experiment.get("id", -1))
+			in_exp = bool(experiment.get("in_experiment", false))
+	var variant: Variant = raw.get("variant")
+	return {
+		"name": str(feature.get("name", "")),
+		"type": str(feature.get("type", "STANDARD")),
+		"enabled": bool(raw.get("enabled", false)),
+		"value": normalize_number(raw.get("feature_state_value")),
+		"variant": "" if variant == null else str(variant),
+		"experiment_id": exp_id,
+		"in_experiment": in_exp,
+	}
+
+
+## Identities response (or cached payload) → {name: flag}.
+static func parse_flags(payload: Variant) -> Dictionary:
+	var out := {}
+	if not (payload is Dictionary):
+		return out
+	var arr: Variant = payload.get("flags", [])
+	if not (arr is Array):
+		return out
+	for raw: Variant in arr:
+		if raw is Dictionary:
+			var f := parse_flag(raw)
+			if not str(f["name"]).is_empty():
+				out[f["name"]] = f
+	return out
+
+
+static func _same(a: Variant, b: Variant) -> bool:
+	return typeof(a) == typeof(b) and a == b
+
+
+## Names whose enabled state, value or variant changed, including added and removed flags. O(n).
+static func diff_flags(old_flags: Dictionary, new_flags: Dictionary) -> PackedStringArray:
+	var changed := PackedStringArray()
+	for name: String in new_flags:
+		var b: Dictionary = new_flags[name]
+		if not old_flags.has(name):
+			changed.append(name)
+			continue
+		var a: Dictionary = old_flags[name]
+		if a["enabled"] != b["enabled"] or not _same(a["value"], b["value"]) or a["variant"] != b["variant"]:
+			changed.append(name)
+	for name: String in old_flags:
+		if not new_flags.has(name):
+			changed.append(name)
+	return changed
+
+
+## Parses "x, y" / "[x, y]" / an Array into floats.
+static func _floats(raw: Variant) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var items: Variant = raw
+	if raw is String:
+		var s: String = raw.strip_edges()
+		items = JSON.parse_string(s) if s.begins_with("[") else s.split(",", false)
+	if items is Array or items is PackedStringArray:
+		for it: Variant in items:
+			var t := str(it).strip_edges()
+			if not t.is_valid_float():
+				return PackedFloat64Array()
+			out.append(t.to_float())
+	return out
+
+
+## Converts a raw Flagsmith value to the type of `default`. Flagsmith stores ints, bools and strings
+## (floats and JSON arrive as strings). Returns `[ok, value]`; on failure value is `default`.
+static func coerce(raw: Variant, default: Variant) -> Array:
+	if raw == null:
+		return [false, default]
+	match typeof(default):
+		TYPE_NIL:
+			return [true, raw]
+		TYPE_BOOL:
+			if raw is bool:
+				return [true, raw]
+			if raw is int or raw is float:
+				return [true, raw != 0]
+			var s := str(raw).strip_edges().to_lower()
+			if s in ["true", "1", "yes", "on"]:
+				return [true, true]
+			if s in ["false", "0", "no", "off"]:
+				return [true, false]
+		TYPE_INT:
+			if raw is int:
+				return [true, raw]
+			if raw is float:
+				return [true, int(raw)]
+			var s := str(raw).strip_edges()
+			if s.is_valid_int():
+				return [true, s.to_int()]
+			if s.is_valid_float():
+				return [true, int(s.to_float())]
+		TYPE_FLOAT:
+			if raw is int or raw is float:
+				return [true, float(raw)]
+			var s := str(raw).strip_edges()
+			if s.is_valid_float():
+				return [true, s.to_float()]
+		TYPE_STRING:
+			return [true, str(raw)]
+		TYPE_STRING_NAME:
+			return [true, StringName(str(raw))]
+		TYPE_COLOR:
+			var s := str(raw).strip_edges()
+			if Color.html_is_valid(s):
+				return [true, Color.html(s)]
+			var c := _floats(raw)
+			if c.size() == 3 or c.size() == 4:
+				return [true, Color(c[0], c[1], c[2], c[3] if c.size() == 4 else 1.0)]
+		TYPE_VECTOR2:
+			var v := _floats(raw)
+			if v.size() == 2:
+				return [true, Vector2(v[0], v[1])]
+		TYPE_VECTOR3:
+			var v := _floats(raw)
+			if v.size() == 3:
+				return [true, Vector3(v[0], v[1], v[2])]
+		TYPE_DICTIONARY:
+			if raw is Dictionary:
+				return [true, raw]
+			var parsed: Variant = JSON.parse_string(str(raw))
+			if parsed is Dictionary:
+				return [true, parsed]
+		TYPE_ARRAY:
+			if raw is Array:
+				return [true, raw]
+			var parsed: Variant = JSON.parse_string(str(raw))
+			if parsed is Array:
+				return [true, parsed]
+	return [false, default]
+
+
+## Trait values must be bool, int, float or string on the wire.
+static func wire_trait(v: Variant) -> Variant:
+	if v is bool or v is int or v is float or v is String:
+		return v
+	return str(v)
+
+
+static func traits_payload(traits: Dictionary) -> Array:
+	var out := []
+	for k: String in traits:
+		out.append({"trait_key": k, "trait_value": wire_trait(traits[k]), "transient": false})
+	return out
+
+
+static func make_event(event: String, identifier: String, feature_name: Variant, value: Variant,
+		traits: Dictionary, metadata: Dictionary, ts_ms: int) -> Dictionary:
+	var wire_traits := {}
+	for k: String in traits:
+		wire_traits[k] = wire_trait(traits[k])
+	return {
+		"event": event,
+		"feature_name": feature_name,
+		"identifier": identifier,
+		"value": null if value == null else str(value),
+		"traits": wire_traits,
+		"metadata": metadata,
+		"timestamp": ts_ms,
+	}
+
+
+## De-duplication key for an exposure, matching the JS SDK's (event, feature, identity, variant, experiment).
+static func exposure_key(feature: String, identifier: String, variant: String, experiment_id: int) -> String:
+	return "%s|%s|%s|%d" % [feature, identifier, variant, experiment_id]
+
+
+## Full-jitter exponential backoff in seconds for retry `attempt` (0-based).
+static func backoff_seconds(attempt: int, rng: RandomNumberGenerator, base := 1.0, cap := 30.0) -> float:
+	return rng.randf() * minf(cap, base * pow(2.0, attempt))
+
+
+## Maps an HTTP outcome to a delivery decision, mirroring the JS SDK's event processor.
+static func classify(result: int, code: int) -> Delivery:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		return Delivery.RETRY
+	if code >= 200 and code < 300:
+		return Delivery.OK
+	if code == 401 or code == 403:
+		return Delivery.DISABLE
+	if code == 408 or code == 429 or code >= 500:
+		return Delivery.RETRY
+	return Delivery.DROP
+
+
+## Parses "--liveforge-trait=key=value" style values: ints, floats and bools become typed.
+static func parse_scalar(s: String) -> Variant:
+	var t := s.strip_edges()
+	if t == "true":
+		return true
+	if t == "false":
+		return false
+	if t.is_valid_int():
+		return t.to_int()
+	if t.is_valid_float():
+		return t.to_float()
+	return t

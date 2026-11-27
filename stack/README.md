@@ -1,0 +1,131 @@
+# Liveforge stack: self-hosted Flagsmith in one command
+
+Flagsmith **v2.295.2** (API, dashboard, task processor, Postgres) with Experimentation enabled,
+Caddy for HTTPS, and a one-shot `bootstrap` container that seeds the *Patch Day* demo.
+You only need Docker (Docker Desktop on Windows/macOS).
+
+| Service | What it does |
+|---|---|
+| `postgres` | Flagsmith database (named volume `pgdata`). Also stores SDK events for experiments. |
+| `migrate-db` | Runs migrations, then exits (as upstream). |
+| `flagsmith` | API + dashboard on `http://localhost:8000` (bound to 127.0.0.1). |
+| `task-processor` | Background tasks: experiment results, exposures, webhooks. |
+| `caddy` | HTTPS on `https://localhost:8443` (local CA), or Let's Encrypt for a public domain. |
+| `bootstrap` | Creates the admin, org, project, environments, master API key and demo flags, then exits. |
+
+## Quickstart
+
+```sh
+cd stack
+cp env.example .env        # optional for local dev; edit the secrets
+docker compose up -d       # first start takes 1-2 minutes (migrations)
+docker compose logs -f bootstrap
+```
+
+> **Without a `.env` file the stack uses well-known development secrets** (`DJANGO_SECRET_KEY`,
+> Postgres password, admin password `liveforge-change-me`). That's fine on your own machine.
+> Never expose it like that.
+
+When the log ends with `bootstrap complete`, everything is in **`stack/.liveforge/credentials.json`**:
+
+| Field | Meaning |
+|---|---|
+| `api_url` | `https://localhost:8443/api/v1/` (or `https://<LIVEFORGE_DOMAIN>/api/v1/`). Use for Web builds. |
+| `api_url_internal` | `http://localhost:8000/api/v1/`. Plain HTTP for the editor and desktop builds. |
+| `dashboard_url`, `dashboard_url_internal` | Dashboard over HTTPS / HTTP. |
+| `admin_email` | Dashboard login (the password is `ADMIN_PASSWORD`). |
+| `organisation_id`, `project_id` | "Liveforge Demo" / "Patch Day". |
+| `environments.<Development\|Playtest\|Production>` | `{ "id", "client_key" }`. The client key is the `X-Environment-Key` that ships in game builds. |
+| `master_api_key` | Organisation admin key (`Authorization: Api-Key <key>`). **Editor/CI only. Never ship it.** |
+| `flagsmith_version`, `caddy_root_cert` | Server version, and the path of Caddy's local root CA (see below). |
+
+The bootstrap is idempotent. Run it again any time with `docker compose up -d` or
+`docker compose run --rm bootstrap`. It only creates what's missing and never overwrites
+flag values you changed in the dashboard.
+
+Seeded flags (in all three environments):
+
+| Feature | Type | Default |
+|---|---|---|
+| `player_speed` | standard | enabled, value `220` (integer) |
+| `boss_speed` | standard | enabled, value `140` (integer) |
+| `double_jump` | standard | disabled |
+| `patch_notes_enabled` | standard | enabled |
+| `onboarding_style` | multivariate | enabled, control `"guided"`; variant key `learn_by_doing` (value `"learn_by_doing"`, 0 % by default) |
+
+Every environment also has the **Flagsmith database** warehouse enabled, so `POST /api/v1/events`
+is accepted (202) and experiments can compute results.
+
+## Log in to the dashboard
+
+Open <http://localhost:8000> (or <https://localhost:8443> once you trust the CA). Sign in with
+`ADMIN_EMAIL` / `ADMIN_PASSWORD` (defaults: `admin@example.com` / `liveforge-change-me`).
+The first admin is a superuser, so Django admin is available at `/admin/` too.
+
+## HTTPS on localhost: trust Caddy's local CA
+
+Browsers block plain-HTTP API calls from HTTPS pages (mixed content), so Web exports need the
+HTTPS URL. Caddy signs `localhost` and `127.0.0.1` with its own CA. The bootstrap copies that root
+certificate to `stack/.liveforge/caddy-root.crt`. If the file is missing, copy it with
+`docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .liveforge/caddy-root.crt`.
+
+- **Windows** (current user, no admin needed):
+  `certutil -user -addstore Root .liveforge\caddy-root.crt`
+- **macOS:**
+  `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain .liveforge/caddy-root.crt`
+- **Linux** (Debian/Ubuntu):
+  `sudo cp .liveforge/caddy-root.crt /usr/local/share/ca-certificates/liveforge-caddy.crt && sudo update-ca-certificates`
+  (Fedora: copy to `/etc/pki/ca-trust/source/anchors/`, then `sudo update-ca-trust`).
+  Chrome on Linux uses NSS:
+  `certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n liveforge -i .liveforge/caddy-root.crt`.
+- **Firefox** keeps its own store. Import the file under Settings › Certificates, or set
+  `security.enterprise_roots.enabled = true` on Windows/macOS.
+
+Restart the browser afterwards. A reset (`down -v`) creates a new CA, so trust it again after one.
+
+**Godot doesn't use the OS trust store** (it ships its own CA bundle). In the editor and desktop
+builds, either use `api_url_internal` (`http://localhost:8000`), or trust the CA in code:
+`http_request.set_tls_options(TLSOptions.client(cert))`, where `cert` is an `X509Certificate`
+loaded from `caddy-root.crt`. The project setting `network/tls/certificate_bundle_override` also works.
+Web exports go through the browser, so they use the OS/browser trust from above.
+
+To skip HTTPS entirely for desktop-only development, just use `http://localhost:8000`.
+
+## Public deployment (real Let's Encrypt certificate)
+
+1. Point a DNS record (e.g. `flags.example.com`) at the server and open TCP **443**.
+2. In `.env`, set strong secrets plus:
+   ```sh
+   LIVEFORGE_DOMAIN=flags.example.com
+   LIVEFORGE_HTTPS_PORT=443
+   LIVEFORGE_ACME_EMAIL=you@example.com   # optional, for expiry notices
+   ```
+3. Run `docker compose up -d`. Caddy gets the certificate (TLS-ALPN challenge on 443), and
+   `api_url` becomes `https://flags.example.com/api/v1/`.
+4. After the bootstrap finishes, set `PREVENT_SIGNUP=true` in `.env` and run `docker compose up -d`
+   again, so strangers can't create accounts. Port 8000 stays bound to 127.0.0.1.
+
+For an HTTP→HTTPS redirect on port 80, add `- 80:80` to the `caddy` ports in a
+`docker-compose.override.yml`.
+
+## Stop, reset
+
+```sh
+docker compose stop                          # stop, keep data
+docker compose down                          # remove containers, keep data
+docker compose down -v && rm -rf .liveforge  # wipe everything (DB, CA, credentials)
+```
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `Cannot connect to the Docker daemon` | Start Docker Desktop and wait for `docker info` to succeed. |
+| `port is already allocated` | Set `LIVEFORGE_HTTP_PORT` / `LIVEFORGE_HTTPS_PORT` in `.env` to free ports. |
+| Bootstrap failed | `docker compose logs bootstrap`, fix the cause, then `docker compose up -d` (it resumes). |
+| `ADMIN_PASSWORD does not match` | You changed the password after the first run. Restore it, or reset with `down -v`. |
+| Postgres auth errors after editing `POSTGRES_PASSWORD` | Postgres keeps the first password in its volume. Revert it, or reset with `down -v`. |
+| `POST /api/v1/events` returns 404 | That environment has no Flagsmith-database warehouse. Re-run the bootstrap (it enables it on Development, Playtest and Production). New environments need it too: Environment Settings › Warehouse. |
+| Browser shows `NET::ERR_CERT_AUTHORITY_INVALID` | Trust `caddy-root.crt` (above) and restart the browser, or use `http://localhost:8000`. |
+| Lost `credentials.json` | Re-run the bootstrap. It revokes its old (unrecoverable) master key and writes a new one. |
+| Check versions | `curl http://localhost:8000/version/` shows `image_tag` and `experimentation_enabled`. |
