@@ -47,12 +47,14 @@ Auth is the human's: `flagsmith login`, or an Admin API key in `FLAGSMITH_API_KE
 Resuming? `python "$S/scripts/state.py" show`, then continue after `phase`. Otherwise ask once, in
 one message: environment, project, hypothesis (change, metric, magnitude, timeframe), feature `F`
 (snake_case), variant key `V` (not `control`), conversion event, aggregation
-(`occurrence|count|sum|mean`), direction (`up|down`), split (50/50), rollout (100 %), stopping rule.
+(`occurrence|count|sum|mean`), direction (`up|down`), split (50/50), rollout (100 %), stopping rule,
+optional guardrails (`event:aggregation:direction:expected_direction`, comma-separated, e.g.
+`time:mean:down:not_increase`; they can't be added after phase 3).
 
 ```sh
 S="/path/to/flagsmith-prove-it"
 python "$S/scripts/state.py" init <ENV> <F> <V> <EVENT> &&
-python "$S/scripts/state.py" set project=<id or name> api_url=<self-hosted base URL without /api/v1; omit on SaaS>
+python "$S/scripts/state.py" set project=<id or name> api_url=<self-hosted base URL without /api/v1; omit on SaaS> [guardrails=<list>]
 # preamble, then:
 flagsmith auth status | head -3
 flagsmith api version/ --jq '"\(.image_tag) experimentation=\(.experimentation_enabled) saas=\(.is_saas)"'
@@ -113,10 +115,16 @@ python "$S/scripts/state.py" need plan || exit
 {"name":"$EVENT","aggregation":"occurrence","direction":"up","definition":{"version":1,"event":"$EVENT"}}
 EOF
 ) && python "$S/scripts/state.py" log 3 "created id=$MID" "POST \$A/experiment-metrics/ $EVENT"; }
+M="{\"metric\":$MID,\"expected_direction\":\"increase\"}"
+for G in ${GUARDRAILS//,/ }; do IFS=: read -r GE GA GD GX <<<"$G"
+  GID=$(flagsmith api "$A/experiment-metrics/" --jq "[.results[]|select(.name==\"$GE\")][0].id // empty")
+  [ -n "$GID" ] || { GID=$(flagsmith api "$A/experiment-metrics/" --input - --jq .id <<<"{\"name\":\"$GE\",\"aggregation\":\"$GA\",\"direction\":\"$GD\",\"definition\":{\"version\":1,\"event\":\"$GE\"}}") &&
+    python "$S/scripts/state.py" log 3 "guardrail id=$GID" "POST \$A/experiment-metrics/ $GE"; }
+  M="$M,{\"metric\":$GID,\"expected_direction\":\"$GX\"}"; done
 [ -n "$XID" ] || XID=$(flagsmith api "$A/experiments/?q=$F" --jq "[.results[]|select(.feature.id==$FID and .status!=\"completed\")][0].id // empty")
 [ -n "$XID" ] || { XID=$(flagsmith api "$A/experiments/" --input - --jq .id <<EOF
 {"feature":$FID,"name":"NAME","hypothesis":"HYPOTHESIS",
- "metrics":[{"metric":$MID,"expected_direction":"increase"}],
+ "metrics":[$M],
  "experiment_rollout":{"enabled":false,"rollout_percentage":100,
   "feature_state_value":{"type":"string","value":"control"},
   "multivariate_feature_state_values":[{"multivariate_feature_option":$OPT,"percentage_allocation":50}]}}

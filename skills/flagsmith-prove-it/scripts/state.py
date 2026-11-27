@@ -28,7 +28,7 @@ SECRET = re.compile(r"[A-Za-z0-9]{20,}")
 ENV_VARS = {"env": "ENV", "feature": "F", "variant": "V", "event": "EVENT",
             "feature_id": "FID", "option_id": "OPT", "metric_id": "MID",
             "experiment_id": "XID", "project": "FLAGSMITH_PROJECT",
-            "api_url": "FLAGSMITH_API_URL"}
+            "api_url": "FLAGSMITH_API_URL", "guardrails": "GUARDRAILS"}
 
 
 def now():
