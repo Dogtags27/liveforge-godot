@@ -94,7 +94,7 @@ try {
     }
 
     # Python syntax check (bytecode goes to a temp dir, not __pycache__ in the repo).
-    $pyDirs = @('stack', 'tools', 'bots', 'skills', 'experiments') | ForEach-Object { Join-Path $repo $_ } | Where-Object { Test-Path -LiteralPath $_ }
+    $pyDirs = @('stack', 'tools', 'bots', 'skills', 'experiments', 'liveops') | ForEach-Object { Join-Path $repo $_ } | Where-Object { Test-Path -LiteralPath $_ }
     $pyFiles = @()
     if ($pyDirs) {
         $pyFiles = @(Get-ChildItem -LiteralPath $pyDirs -Recurse -File -Filter '*.py' |
@@ -110,6 +110,8 @@ try {
             $pyExe = $python.Exe
             $pyArgs = @($python.Args) + @('-I', '-X', "pycache_prefix=$prefix", '-m', 'py_compile') + $pyFiles
             [void](Invoke-Step "Python syntax ($($pyFiles.Count) files)" { & $pyExe @pyArgs })
+            $testArgs = @($python.Args) + @('-X', "pycache_prefix=$prefix", '-m', 'unittest', 'discover', '-s', (Join-Path $repo 'test/skills'))
+            [void](Invoke-Step 'Agent Skill tests' { & $pyExe @testArgs })
         }
     } else {
         Write-Host ''

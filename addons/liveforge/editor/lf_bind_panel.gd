@@ -77,7 +77,7 @@ func _rebuild() -> void:
 	var bound := bindings_of(_node)
 	_header.text = "  Liveforge · %d live-tunable · %d bound to Flagsmith" % [props.size(), bound.size()]
 	if not _admin.is_ready():
-		_status.text = "Bind works offline; live tuning needs the stack (Liveforge dock › Import local stack)."
+		_status.text = "Bind works offline. Live tuning needs your Flagsmith admin key (Editor Settings › Liveforge › Admin Api Key) and a project id (Project Settings › Liveforge)."
 	for p: Dictionary in props:
 		_rows.add_child(_make_row(p, bound))
 
@@ -201,7 +201,7 @@ func _queue_push(feature: String, encoded: String) -> void:
 
 func _flush_pushes() -> void:
 	if not _admin.is_ready():
-		_status.text = "Live tuning needs the stack: Liveforge dock › Import local stack."
+		_status.text = "Live tuning needs your Flagsmith admin key (Editor Settings › Liveforge › Admin Api Key) and a project id."
 		return
 	var batch := _pending
 	_pending = {}

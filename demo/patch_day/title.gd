@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Home screen: a living dungeon panorama, a chunky logo with a Minecraft-style yellow splash line,
-## and big buttons: Play, Stats, Sound, Quit (desktop only).
+## and big buttons: Play, Stats, Settings (sound, full screen, Live Ops on the demo), Quit (desktop).
 ##
 ## It deliberately shows no controls or goal (no "crystal", no "portal"): that information belongs to
 ## the onboarding tested in room 1. The same goes for the splash lines (splash.gd) and the stats panel,
@@ -18,6 +18,7 @@ const Splash := preload("res://demo/patch_day/splash.gd")
 const LiveEvent := preload("res://demo/patch_day/live_event.gd")
 const Progress := preload("res://demo/patch_day/progress.gd")
 const Web := preload("res://demo/patch_day/web.gd")
+const Settings := preload("res://demo/patch_day/settings.gd")
 const VERSION := "Patch Day 0.3"
 
 ## Set by main.gd before add_child (Progress dictionary).
@@ -27,8 +28,7 @@ var _t := 0.0
 var _logo: Control
 var _splash_text := ""
 var _menu: VBoxContainer
-var _sound: Button
-var _full: Button
+var _settings: Node
 var _event_badge: PanelContainer
 var _event_label: Label
 var _stats_layer: Control
@@ -62,20 +62,12 @@ func _ready() -> void:
 	play.pressed.connect(func() -> void: start_requested.emit())
 	var stats_button := UI.button("STATS", "secondary", 220)
 	stats_button.pressed.connect(_open_stats)
-	_sound = UI.button("", "secondary", 220)
-	_sound.pressed.connect(_toggle_sound)
-	_update_sound()
-	var buttons: Array = [play, stats_button, _sound]
+	var settings_button := UI.button("SETTINGS", "secondary", 220)
+	settings_button.tooltip_text = "Sound, full screen" + (" and the Live Ops dashboard" if Web.has_live_ops() else "")
+	settings_button.pressed.connect(_open_settings)
+	var buttons: Array = [play, stats_button, settings_button]
 	for b: Button in buttons:
 		_menu.add_child(b)
-	if Web.is_web() and Web.can_fullscreen():
-		# Browsers: full screen instead of Quit (a tap, which browsers require).
-		_full = UI.button("FULL SCREEN", "secondary", 220)
-		_full.pressed.connect(func() -> void:
-			Web.set_fullscreen(not Web.is_fullscreen())
-			_full.text = "EXIT FULL SCREEN" if _full.text == "FULL SCREEN" else "FULL SCREEN")
-		_menu.add_child(_full)
-		buttons.append(_full)
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		var quit := UI.button("QUIT", "secondary", 220)
 		quit.custom_minimum_size.y = 28
@@ -169,15 +161,16 @@ func _draw_logo() -> void:
 	_logo.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-# --- Sound ------------------------------------------------------------------------------------------
+# --- Settings -----------------------------------------------------------------------------------------
 
-func _toggle_sound() -> void:
-	Sfx.set_muted(not Sfx.is_muted())
-	_update_sound()
-
-
-func _update_sound() -> void:
-	_sound.text = "SOUND: OFF" if Sfx.is_muted() else "SOUND: ON"
+func _open_settings() -> void:
+	if _settings != null:
+		return
+	_settings = Settings.new()
+	_settings.closed.connect(func() -> void:
+		_settings = null
+		(_menu.get_child(2) as Button).grab_focus())
+	add_child(_settings)
 
 
 # --- Stats ------------------------------------------------------------------------------------------

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patch Day Live Ops</title>
+<meta name="description" content="Live dashboard for Patch Day: players, rooms, the onboarding A/B test, and game controls served by self-hosted Flagsmith.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon.png" alt="" width="36" height="36">
+    <div>
+      <h1>PATCH DAY <span>LIVE OPS</span></h1>
+      <p>Every number and switch here is real: self-hosted Flagsmith, driven by Liveforge.</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="live" id="live"><i></i><b>LIVE</b><em id="updated">connecting…</em></span>
+    <a class="btn primary" href="/" target="patchday-game" id="play">▶ Play the game</a>
+    <a class="btn" href="#" id="flagsmith" target="_blank" rel="noopener">Flagsmith dashboard ↗</a>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="card stage" aria-label="The cast">
+    <canvas id="voxels" aria-hidden="true"></canvas>
+    <div class="stage-caption">
+      <h2>Meet the cast</h2>
+      <p>Drag to spin. Their speeds, fire rates and rooms come from Flagsmith, live.</p>
+    </div>
+  </section>
+
+  <section class="kpis" aria-label="Right now">
+    <div class="kpi"><b id="k-online">–</b><span>playing now</span></div>
+    <div class="kpi"><b id="k-today">–</b><span>players today</span></div>
+    <div class="kpi"><b id="k-rooms">–</b><span>rooms cleared</span></div>
+    <div class="kpi"><b id="k-runs">–</b><span>runs finished</span></div>
+    <div class="kpi"><b id="k-deaths">–</b><span>oopses</span></div>
+    <div class="kpi"><b id="k-time">–</b><span>avg room 1 time</span></div>
+    <div class="kpi wide">
+      <div class="kpi-head"><span>events per minute · last hour</span><b id="k-epm">–</b></div>
+      <svg id="spark" viewBox="0 0 300 48" preserveAspectRatio="none" role="img" aria-label="Events per minute, last 60 minutes"></svg>
+    </div>
+  </section>
+
+  <section class="card funnel-card" aria-label="How far players get">
+    <h2>How far players get</h2>
+    <p class="sub">Players who reached each step (all time).</p>
+    <div id="funnel" class="funnel"></div>
+  </section>
+
+  <section class="card feed-card" aria-label="Activity">
+    <h2>What just happened</h2>
+    <ol id="feed" class="feed"></ol>
+  </section>
+
+  <section class="card exp" aria-label="The A/B test">
+    <div class="exp-head">
+      <div>
+        <h2>The A/B test</h2>
+        <p class="sub">Does learning by doing beat a tutorial screen? Pre-registered, run in Flagsmith.</p>
+      </div>
+      <span class="pill" id="decision">…</span>
+    </div>
+    <div id="arms" class="arms"></div>
+    <p id="exp-lift" class="exp-lift"></p>
+    <div id="guards" class="guards"></div>
+    <p class="fine" id="exp-asof"></p>
+  </section>
+
+  <section class="card who-card" aria-label="Who is playing">
+    <h2>Who's playing</h2>
+    <div class="who">
+      <svg id="donut" viewBox="0 0 120 120" role="img" aria-label="Players by type"></svg>
+      <ul id="cohorts" class="legend"></ul>
+    </div>
+    <h3>Platforms</h3>
+    <div id="platforms" class="bars"></div>
+  </section>
+
+  <section class="card controls" aria-label="Game controls">
+    <div class="controls-head">
+      <div>
+        <h2>Game controls</h2>
+        <p class="sub">Change the live game. Each control writes a real Flagsmith feature state; an open game updates within a second.</p>
+      </div>
+      <button class="btn" id="reset" type="button">Reset everything</button>
+    </div>
+    <div id="controls" class="control-groups"></div>
+  </section>
+</main>
+
+<footer>Patch Day is a Liveforge demo · Godot 4.7 · self-hosted Flagsmith · art by Kenney (CC0) · voices by Gradium · 3D by three.js</footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="tip" class="tip" role="tooltip"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -30,6 +30,7 @@ enabled=PackedStringArray("res://addons/liveforge/plugin.cfg")
 [liveforge]
 
 connection/web_api_url="https://localhost:8443/api/v1/"
+sync/refresh_interval_sec=15
 connection/environment_key="Cbt5hwjxZVEXLXwQYiE97y"
 connection/project_id=1
 

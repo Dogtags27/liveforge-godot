@@ -70,10 +70,13 @@ jobs:
       - name: Python syntax check
         run: |
           dirs=()
-          for d in stack tools bots skills experiments; do if [ -d "$d" ]; then dirs+=("$d"); fi; done
+          for d in stack tools bots skills experiments liveops; do if [ -d "$d" ]; then dirs+=("$d"); fi; done
           if [ ${#dirs[@]} -eq 0 ]; then echo "No Python dirs; skipping."; exit 0; fi
           find "${dirs[@]}" -type f -name '*.py' -not -path '*/__pycache__/*' -print0 \
             | xargs -0 -r -t python -I -X pycache_prefix="$RUNNER_TEMP/pycache" -m py_compile
+
+      - name: Agent Skill tests
+        run: python -X pycache_prefix="$RUNNER_TEMP/pycache" -m unittest discover -s test/skills -v
 
       - name: Validate docker compose
         if: hashFiles('stack/docker-compose.yml') != ''

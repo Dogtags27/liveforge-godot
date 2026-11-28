@@ -68,6 +68,22 @@ static func keep_awake() -> void:
 		_js("PatchDay.keepAwake()")
 
 
+## The public demo's Live Ops dashboard is reachable from this page (the page helper checks once).
+static func has_live_ops() -> bool:
+	return is_web() and bool(_js("PatchDay.liveOps"))
+
+
+## Opens the Live Ops dashboard in a new window (call from a tap).
+static func open_live_ops() -> void:
+	if is_web():
+		_js("PatchDay.openLiveOps()")
+
+
+## True once after the Live Ops dashboard changed something: refresh flags now.
+static func take_refresh() -> bool:
+	return is_web() and bool(_js("PatchDay.takeRefresh()"))
+
+
 ## A short buzz (Android browsers; iPhones ignore it).
 static func vibrate(ms: int) -> void:
 	if is_web():

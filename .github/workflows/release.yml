@@ -1,0 +1,113 @@
+name: Release
+
+# Builds liveforge-<version>.zip (addons/liveforge with its README, plus LICENSE inside the addon
+# folder so the zip unpacks into a project without touching its root), checks it for secrets and
+# deployment details, then attaches it to the GitHub release of a v* tag. A manual run only uploads
+# the zip as a workflow artifact.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        run: |
+          cfg="$(sed -n 's/^version="\(.*\)"$/\1/p' addons/liveforge/plugin.cfg)"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [ "$version" != "$cfg" ]; then
+              echo "::warning::tag $GITHUB_REF_NAME doesn't match plugin.cfg version $cfg"
+            fi
+          else
+            version="$cfg-dev.$(git rev-parse --short HEAD)"
+          fi
+          case "$version" in
+            ''|*[!0-9A-Za-z.+-]*) echo "::error::unusable version '$version'"; exit 1 ;;
+          esac
+          echo "zip=liveforge-$version.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Build zip
+        env:
+          ZIP: ${{ steps.version.outputs.zip }}
+        run: |
+          rm -rf dist && mkdir -p dist/stage
+          # Committed files only: nothing ignored or untracked can end up in the zip.
+          # The *.uid files stay: Godot uses them to resolve uid:// references.
+          git archive --format=tar HEAD addons/liveforge | tar -x -C dist/stage
+          cp LICENSE dist/stage/addons/liveforge/LICENSE
+          test -f dist/stage/addons/liveforge/plugin.cfg
+          test -f dist/stage/addons/liveforge/README.md
+          (cd dist/stage && zip -X -q -r "../$ZIP" addons)
+          unzip -l "dist/$ZIP"
+
+      - name: Leak check
+        env:
+          ZIP: ${{ steps.version.outputs.zip }}
+          DENY: ${{ vars.RELEASE_DENY_PATTERN }}
+        run: |
+          fail=0
+          bad() { echo "::error::$1"; fail=1; }
+          # Matches print as file:line only, so a real secret never reaches the log.
+          where() { cut -d: -f1,2 | sed 's|^dist/check/||'; }
+          if unzip -Z1 "dist/$ZIP" | grep -E '(^|/)\.liveforge(/|$)|credentials\.json$|(^|/)\.env$|(^|/)\.godot(/|$)'; then
+            bad "credential or local-state paths in the zip"
+          fi
+          rm -rf dist/check && mkdir dist/check && unzip -q "dist/$ZIP" -d dist/check
+          # No server baked in: every URL must be local, an example, or a public docs/SaaS host.
+          # Optional repository variable RELEASE_DENY_PATTERN (an extended regex) adds your own hosts.
+          urls="$(grep -r -I -o -h -E 'https?://[A-Za-z0-9.:_-]+' dist/check | sort -u \
+            | grep -v -E '^https?://(localhost|127\.0\.0\.1|example\.(com|org)|([a-z.]+\.)?flagsmith\.com|github\.com|([a-z.]+\.)?godotengine\.org)(:[0-9]+)?$' || true)"
+          if [ -n "$urls" ]; then echo "$urls"; bad "a server URL in the zip (only local, example and public docs hosts are allowed)"; fi
+          if [ -n "$DENY" ] && grep -r -a -i -l -E "$DENY" dist/check; then
+            bad "a RELEASE_DENY_PATTERN match in the zip"
+          fi
+          # Bare IPv4 addresses other than loopback and the unspecified address.
+          hits="$(grep -r -I -n -o -E '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' dist/check | grep -v -E ':(127\.0\.0\.1|0\.0\.0\.0)$' | where || true)"
+          if [ -n "$hits" ]; then echo "$hits"; bad "an IP address in the zip"; fi
+          # Flagsmith server-side environment keys (ser.…) and organisation API keys (prefix.secret).
+          hits="$(grep -r -I -n -E '\bser\.[A-Za-z0-9_-]{16,}|\b[A-Za-z0-9]{8}\.[A-Za-z0-9]{32,}\b' dist/check | where || true)"
+          if [ -n "$hits" ]; then echo "$hits"; bad "something shaped like a Flagsmith key"; fi
+          # Any other secret-looking token: 40+ letters and digits in a row.
+          hits="$(grep -r -I -n -E '[A-Za-z0-9]{40,}' dist/check | where || true)"
+          if [ -n "$hits" ]; then echo "$hits"; bad "a 40+ character token"; fi
+          [ "$fail" = 0 ] && echo "No leaks in $ZIP"
+          exit "$fail"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.zip }}
+          path: dist/${{ steps.version.outputs.zip }}
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.version.outputs.zip }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "dist/$ZIP" --clobber
+          else
+            pre=""
+            case "$TAG" in *-*) pre="--prerelease" ;; esac
+            gh release create "$TAG" "dist/$ZIP" --verify-tag --title "Liveforge $TAG" --generate-notes $pre
+          fi

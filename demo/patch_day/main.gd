@@ -96,6 +96,15 @@ func _ready() -> void:
 			if _playing():
 				_open_pause())
 		add_child(_touch)
+		if Web.is_web():
+			# The Live Ops dashboard (public demo) asks open games to pick up a change at once.
+			var nudge := Timer.new()
+			nudge.wait_time = 0.5
+			nudge.autostart = true
+			nudge.timeout.connect(func() -> void:
+				if Web.take_refresh():
+					Liveforge.refresh())
+			add_child(nudge)
 		_tag_cohort()
 		_load_progress()
 		_show_title()

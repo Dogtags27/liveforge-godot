@@ -40,16 +40,21 @@ func _x_for(v: float, left: float, width: float, ext: float) -> float:
 func _draw() -> void:
 	var s := EditorInterface.get_editor_scale()
 	var font := get_theme_font("main", "EditorFonts")
-	var fsize := int(11 * s)
+	var fsize := maxi(8, roundi(get_theme_font_size("main_size", "EditorFonts") * 0.86))
 	var text := get_theme_color("font_color", "Editor")
 	var muted := get_theme_color("font_readonly_color", "Editor")
 	var mark := get_theme_color("accent_color", "Editor")
 	var grid := Color(muted, 0.25)
-	var left := LABEL_WIDTH * s
-	var right := 12.0 * s
+	var ext := _extent()
+	# Room for the outermost axis labels, and a label column only as wide as the variant names.
+	var half_edge := font.get_string_size("+%d%%" % roundi(ext * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x / 2.0 + 2.0 * s
+	var label_w := 0.0
+	for r: Dictionary in rows:
+		label_w = maxf(label_w, font.get_string_size(str(r["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x)
+	var left := maxf(half_edge, clampf(label_w + 10.0 * s, 40.0 * s, LABEL_WIDTH * s))
+	var right := maxf(12.0 * s, half_edge)
 	var width := maxf(40.0, size.x - left - right)
 	var plot_bottom := ROW_HEIGHT * s * maxi(1, rows.size())
-	var ext := _extent()
 
 	# Grid + axis labels at -ext, -ext/2, 0, +ext/2, +ext.
 	for i in 5:

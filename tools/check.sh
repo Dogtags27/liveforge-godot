@@ -68,7 +68,7 @@ fi
 
 # Python syntax check (bytecode goes to a temp dir, not __pycache__ in the repo).
 py_dirs=()
-for d in stack tools bots skills experiments; do [[ -d "$d" ]] && py_dirs+=("$d"); done
+for d in stack tools bots skills experiments liveops; do [[ -d "$d" ]] && py_dirs+=("$d"); done
 py_files=()
 if ((${#py_dirs[@]})); then
   while IFS= read -r -d '' f; do py_files+=("$f"); done \
@@ -85,6 +85,7 @@ if ((${#py_files[@]})); then
   else
     prefix="${TMPDIR:-/tmp}/liveforge-pycache"
     step "Python syntax (${#py_files[@]} files)" "$python" -I -X "pycache_prefix=$prefix" -m py_compile "${py_files[@]}"
+    step "Agent Skill tests" "$python" -X "pycache_prefix=$prefix" -m unittest discover -s test/skills
   fi
 else
   echo

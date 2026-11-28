@@ -1,0 +1,51 @@
+# Patch Day's public demo (docker-compose.demo.yml): the server setup plus what judges use.
+#   {$LIVEFORGE_API_DOMAIN}   only what game clients call (identities, flags, events, health)
+#   {$LIVEFORGE_PLAY_DOMAIN}  the game, the Live Ops dashboard at /live/ and its small API at /live-api/
+#   {$LIVEFORGE_DASH_DOMAIN}  the full Flagsmith dashboard (sign-up is off; judges get their own login)
+# Game developers deploying their own server use Caddyfile.server instead, which has no dashboard.
+{
+	{$LIVEFORGE_EMAIL_DIRECTIVE}
+}
+
+{$LIVEFORGE_API_DOMAIN} {
+	encode zstd gzip
+	@sdk {
+		path /api/v1/identities/ /api/v1/identities/* /api/v1/flags/ /api/v1/flags/* /api/v1/events /api/v1/events/ /health
+		method GET POST OPTIONS
+	}
+	handle @sdk {
+		reverse_proxy flagsmith:8000 {
+			header_up Host localhost
+			header_up -Authorization
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
+
+{$LIVEFORGE_PLAY_DOMAIN} {
+	encode zstd gzip
+	header -Server
+	handle_path /live-api/* {
+		reverse_proxy liveops:8080
+	}
+	redir /live /live/
+	handle_path /live/* {
+		root * /srv/live
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle {
+		root * /srv/play
+		@fresh path / /index.html /index.service.worker.js /index.manifest.json
+		header @fresh Cache-Control "no-cache"
+		file_server
+	}
+}
+
+{$LIVEFORGE_DASH_DOMAIN} {
+	encode zstd gzip
+	header -Server
+	reverse_proxy flagsmith:8000
+}

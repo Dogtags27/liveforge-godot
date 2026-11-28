@@ -13,8 +13,11 @@ Liveforge — open-source live-ops for Godot, on self-hosted Flagsmith
 **Tracks:** Track 3 (Build on Open Source Flagsmith) · Track 1 (Test Something Real) · Track 4 (Flagsmith Agent Skills)
 
 **Demo video:** ⟨YouTube/Loom URL, under 3:00⟩
-**GitHub repository:** ⟨https://github.com/…/liveforge⟩
-**Live demo:** ⟨itch.io URL of *Patch Day* web build⟩
+**GitHub repository:** https://github.com/Dogtags27/liveforge-godot
+**Live demo:**
+- Play *Patch Day* (desktop or phone): https://play.maplestreettax.site
+- Live Ops dashboard (live usage, the A/B test, game controls anyone can change): https://play.maplestreettax.site/live/
+- Flagsmith dashboard: https://dash.maplestreettax.site. Log in as `judge@maplestreettax.site` / `toggle-wars-judge`. The account can view and change flags but not delete them, and its password resets every 10 minutes.
 
 **What did you build, and what problem does it solve? Who would use it, and how does it work?**
 > Godot developers have no open-source way to change a shipped game without a rebuild. Unity has Unity Gaming Services and Roblox has Experiments; as of Nov 26 there was no Flagsmith integration for Godot on GitHub or the Asset Library.
@@ -95,7 +98,7 @@ Liveforge — open-source live-ops for Godot, on self-hosted Flagsmith
 3. The experiment setup or segment breakdown.
 
 **[Track 3] How did you build on self-hosted Flagsmith?**
-> - **How we run it:** Flagsmith v⟨2.295.x⟩ via Docker Compose behind Caddy (HTTPS, so web builds can call it). `stack/bootstrap` creates the project, dev/playtest/prod environments, a client key and seed flags, and enables the Flagsmith-database warehouse.
+> - **How we run it:** Flagsmith v2.295.2 via Docker Compose behind Caddy (HTTPS, so web builds can call it). The public demo runs this stack on one small AWS EC2 server. `stack/bootstrap` creates the project, dev/playtest/prod environments, a client key and seed flags, and enables the Flagsmith-database warehouse.
 > - **What we built around it:** a Godot addon (runtime SDK plus editor plugin) covering:
 >   - one-click *Import local stack*;
 >   - flags dock;
@@ -108,7 +111,11 @@ Liveforge — open-source live-ops for Godot, on self-hosted Flagsmith
 >
 >   Also *Patch Day*, a small demo game, and a variant-blind bot crowd for testing experiments before players arrive.
 > - **Verification:** CI starts the real stack in GitHub Actions on every push, runs a headless Godot smoke test against it, and checks the edge allow-list.
-> - **How others reuse it:** copy `addons/liveforge` (⟨Asset Library link, if published⟩), run `docker compose up` in `stack/`, and follow the 3-step quickstart. ⟨Optional, needs an outside tester: minutes from clone to first live flag.⟩ MIT licensed.
+> - **How others reuse it:**
+>   - Download the versioned addon zip from GitHub Releases. It contains only `addons/liveforge`, with no server names or keys.
+>   - Run `docker compose up` in `stack/`, and follow the 3-step quickstart.
+>   - Coding agents get `addons/liveforge/AGENTS.md` and a headless CLI (`godot --headless -s res://addons/liveforge/cli.gd -- help`).
+>   - MIT licensed.
 
 **[Track 4] What does your skill do?**
 > - **Workflow:** `flagsmith-prove-it` takes an agent through the whole "prove it works" job:

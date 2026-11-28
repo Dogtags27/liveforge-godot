@@ -1,0 +1,39 @@
+# Patch Day's public demo, on top of the server overlay:
+#   docker compose -f docker-compose.yml -f docker-compose.server.yml -f docker-compose.demo.yml up -d
+# Adds the Live Ops dashboard backend (../liveops) and the public Flagsmith dashboard domain.
+# Extra .env settings: LIVEFORGE_DASH_DOMAIN, LIVEOPS_DB_PASSWORD (for the read-only stats role).
+
+x-dash-env: &dash-env
+  DJANGO_CSRF_TRUSTED_ORIGINS: https://${LIVEFORGE_DASH_DOMAIN:?set LIVEFORGE_DASH_DOMAIN in .env},https://${LIVEFORGE_DOMAIN}
+  FLAGSMITH_DOMAIN: ${LIVEFORGE_DASH_DOMAIN}
+
+services:
+  flagsmith:
+    environment: *dash-env
+
+  task-processor:
+    environment: *dash-env
+
+  caddy:
+    environment:
+      LIVEFORGE_DASH_DOMAIN: ${LIVEFORGE_DASH_DOMAIN}
+    volumes:
+      - ./Caddyfile.demo:/etc/caddy/Caddyfile:ro
+      - ${LIVEFORGE_PLAY_DIR:-../play}:/srv/play:ro
+      - ../liveops/web:/srv/live:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  liveops:
+    build: ../liveops
+    restart: unless-stopped
+    # Same user as the host's credentials file (mode 600), which is mounted read-only.
+    user: "1000:1000"
+    environment:
+      LIVEOPS_DB_PASSWORD: ${LIVEOPS_DB_PASSWORD:?set LIVEOPS_DB_PASSWORD in .env}
+      LIVEOPS_ENVIRONMENT: Development
+    volumes:
+      - ./.liveforge/credentials.json:/run/liveforge/credentials.json:ro
+    depends_on:
+      flagsmith:
+        condition: service_healthy
