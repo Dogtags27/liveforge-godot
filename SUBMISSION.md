@@ -29,7 +29,14 @@ Liveforge — open-source live-ops for Godot, on self-hosted Flagsmith
 > - Self-hosted Flagsmith (Docker Compose) with Experimentation and the Flagsmith-database warehouse.
 > - Feature flags and typed remote config.
 > - Identities and traits, including `game_version`, an int `local_day` and `cohort`. Transient identities power the editor's "view as player".
-> - Segments and segment overrides: a live event switches on at each player's local midnight with JSON content. Multivariate flags.
+> - **Segments and segment overrides:**
+>   - a live event switches on at each player's local midnight with JSON content;
+>   - a 50% percentage-split staged rollout of new rooms, plus a `testers` segment (`IN`);
+>   - a `veterans` segment on a gameplay trait (`runs_completed`) that serves hard mode.
+> - **JSON remote config as live content:**
+>   - room order (a kill switch), whole room layouts and enemy tuning;
+>   - validated and clamped in the game, applied mid-run with patch notes.
+> - Multivariate flags.
 > - Experiments:
 >   - exposures (`$flag_exposure`);
 >   - Occurrence and Mean metrics, with guardrails;

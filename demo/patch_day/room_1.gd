@@ -8,7 +8,7 @@ extends Node2D
 ##    Liveforge.expose("aa_check") at the same moment (an A/A check the game never reads).
 ## Live tuning: Player/Boss carry metadata/_liveforge_bindings ({"speed": "player_speed"/"boss_speed"}),
 ## so the Liveforge runtime sets their `speed` live; flag_changed shows a patch-note toast.
-## Events are sent by main.gd from the `completed` / `player_died` signals.
+## Events are sent by main.gd from the `completed` / `player_died` signals. Sounds: sfx.gd (no-op in bot mode).
 
 signal completed(seconds: float, deaths: int)
 signal player_died(deaths: int)
@@ -22,6 +22,7 @@ const Crystal := preload("res://demo/patch_day/crystal.gd")
 const Portal := preload("res://demo/patch_day/portal.gd")
 const Player := preload("res://demo/patch_day/player.gd")
 const Boss := preload("res://demo/patch_day/boss.gd")
+const Sfx := preload("res://demo/patch_day/sfx.gd")
 
 const FEATURE := "onboarding_style"
 ## A/A check on the same traffic: exposed at the same moment as FEATURE, never read or branched on,
@@ -92,8 +93,10 @@ func _ready() -> void:
 	boss.level = level
 	boss.target = player
 	player.dashed.connect(_on_player_dashed)
+	boss.windup_started.connect(func() -> void: Sfx.play("windup"))
 	boss.charge_started.connect(func() -> void: fx.burst(boss.position, C.SAND_LIGHT, 8, 70.0, 0.3))
 	boss.slammed.connect(func() -> void:
+		Sfx.play("slam")
 		_shake = maxf(_shake, 0.35)
 		fx.burst(boss.position + boss.velocity.normalized() * 14.0, C.STONE_LIGHT, 10, 120.0, 0.35))
 
@@ -234,6 +237,8 @@ func _check_crystal() -> void:
 		has_key = true
 		crystal.collect()
 		portal.open()
+		Sfx.play("pickup")
+		Sfx.play("portal")
 		hud.set_key(true)
 		fx.burst(crystal.position + Vector2(0, -8), C.CYAN, 22, 170.0, 0.55)
 		fx.burst(crystal.position + Vector2(0, -8), C.WHITE, 8, 110.0, 0.4)
@@ -255,6 +260,7 @@ func _hurt(source: Vector2) -> bool:
 	if not player.take_hit(source):
 		return false
 	hud.set_hp(player.hp, player.max_hp)
+	Sfx.play("hurt")
 	_shake = maxf(_shake, 0.6)
 	fx.burst(player.position + Vector2(0, -10), C.RED, 12, 150.0, 0.4)
 	fx.burst(player.position + Vector2(0, -10), C.WHITE, 5, 90.0, 0.25)
@@ -269,6 +275,7 @@ func _die() -> void:
 	state = State.DYING
 	deaths += 1
 	player_died.emit(deaths)
+	Sfx.play("death")
 	fx.burst(player.position + Vector2(0, -8), C.SAND_LIGHT, 26, 190.0, 0.7, 3.0)
 	fx.ring(player.position, C.RED, 36.0, 0.45)
 	_shake = 1.0
@@ -293,6 +300,7 @@ func _exit() -> void:
 	player.set_physics_process(false)
 	boss.sleep()
 	onboarding.clear_prompts()
+	Sfx.play("exit")
 	fx.burst(portal.position + Vector2(0, -6), C.ORCHID, 30, 170.0, 0.7)
 	fx.ring(portal.position, C.WHITE, 44.0, 0.5)
 	_shake = maxf(_shake, 0.35)
@@ -305,6 +313,7 @@ func _exit() -> void:
 
 
 func _on_player_dashed() -> void:
+	Sfx.play("dash")
 	fx.burst(player.position, C.SAND_LIGHT, 6, 60.0, 0.3)
 
 

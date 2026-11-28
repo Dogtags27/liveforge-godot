@@ -44,7 +44,7 @@ func _ready() -> void:
 	_press.size = Vector2(C.BASE_SIZE.x, 20)
 	_press.position = Vector2(0, 264)
 	add_child(_press)
-	var credit := C.label("Art: Kenney Tiny Dungeon (CC0)  ·  Live-ops: Liveforge on self-hosted Flagsmith", 9, Color(C.STONE, 0.9))
+	var credit := C.label("Art: Kenney Tiny Dungeon (CC0)  ·  Live-ops: Liveforge on self-hosted Flagsmith  ·  M: sound on/off", 9, Color(C.STONE, 0.9))
 	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credit.size = Vector2(C.BASE_SIZE.x, 14)
 	credit.position = Vector2(0, C.BASE_SIZE.y - 20)

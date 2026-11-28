@@ -84,8 +84,10 @@ Updated as we build; only verified items are ticked.
   - verified: Friday off, Saturday on with JSON content, Monday off;
   - personas preview both sides of the boundary.
 - [x] Debug overlay (F10) and a preview badge.
-- [x] **57 unit tests / 8,953 asserts** on Godot 4.7.2 (GUT), a real compile check of every script, and CI.
-- [x] ***Patch Day*** demo game: title, room 1 with a boss, results screen. Kenney CC0 art.
+- [x] **78 unit tests** on Godot 4.7.2 (GUT), a real compile check of every script, and CI.
+- [x] ***Patch Day*** demo game: 4 rooms, enemies, sound and a results screen ([live-ops in Patch Day](#live-ops-in-patch-day)). Kenney CC0 art; the sound is synthesised in code.
+  - **Rooms:** room 1 (the experiment), then *Bat Lanes*, *The Gallery* and *Warden's Keep*.
+  - **Enemies:** patrolling bats, a chasing slime, casters that fire telegraphed bolts, and a charging Warden whose wall slams burst into a ring of bolts.
 - [x] **Variant-blind bot crowd:** headless Godot players with committed behaviour profiles. They never read flags; they only read on-screen text.
 - [x] **Track 1 experiment run:** pre-registered, A/A on the same traffic, guardrails, and the decision rule applied ([analysis](experiments/onboarding/ANALYSIS.md)).
 - [x] **`flagsmith-prove-it` Agent Skill:** rehearsed end to end, then used to start the real experiment.
@@ -116,6 +118,32 @@ More: [stack/README.md](stack/README.md).
 
 To use Liveforge in your own game, copy `addons/liveforge` into your project and enable the plugin. Asset Library packaging is in progress.
 
+## Live-ops in Patch Day
+
+Everything below changes from the Flagsmith dashboard while people play, with no new build.
+
+| In the game | Flagsmith | Verified |
+|---|---|---|
+| Rooms 2–4 reach 50% of players first; the team always sees them | `new_rooms`, off by default. Segments `new_rooms_rollout` (percentage split 50) and `testers` (`cohort` in `dev,preview`) turn it on | 94 of 200 test identities in the rollout; testers always in |
+| Pull a broken room, or reorder rooms mid-run | `room_order` JSON, re-read at every room transition | live: `["keep","hall"]` skipped The Gallery |
+| Ship a new map | `room_layouts` JSON (11 × 20 characters). It is validated: borders, one start and one portal, every crystal reachable. A bad layout falls back to the built-in one | live: a dashboard layout replaced Bat Lanes |
+| Tune enemies while someone is in the room | `room_tuning` JSON, clamped to safe ranges, with an in-game patch note | live: fire interval 2.2 → 1 s reached a running room in about 1 s |
+| Returning players get hard mode | `difficulty`; the `veterans` segment matches trait `runs_completed` ≥ 1, which the game sends after a full run | live: the second run came back "hard" |
+| Heart potions on or off | `heart_pickups` | unit tests |
+| Weekend event at each player's own midnight; double score | `live_event` (segment on trait `local_day`), using its `crystal_multiplier` | live, on both sides of the boundary |
+| Onboarding A/B test with an A/A check | `onboarding_style`, `aa_check`, Experimentation | [ANALYSIS.md](experiments/onboarding/ANALYSIS.md) |
+
+**Events for the next experiments:**
+- `room_complete` (value = room number);
+- `death` (value = room number);
+- `run_complete` (value = total seconds).
+
+For example: do heart potions raise run completion?
+
+**QA without playing:**
+- `res://test/visual/room_preview.tscn -- --room=keep` renders a room with its enemies awake.
+- `res://test/visual/flow_check.tscn` drives the real game through every room against Flagsmith and prints what it served.
+
 ## How Flagsmith is used
 
 | Flagsmith capability | What Liveforge does with it | Where |
@@ -124,6 +152,8 @@ To use Liveforge in your own game, copy `addons/liveforge` into your project and
 | Identities and traits | Every player is an identity. Auto traits drive segments: platform, `game_version` (SemVer), `local_day`, cohort | [liveforge.gd](addons/liveforge/runtime/liveforge.gd) |
 | Feature flags and remote config | Typed getters (int/float/bool/String/Color/Vector/JSON), memoised per flag | [lf_util.gd](addons/liveforge/runtime/lf_util.gd) |
 | Multivariate flags + Experimentation | `variant()` / `expose()` send `$flag_exposure` exactly like Flagsmith's JS SDK; `track()` sends conversions | [lf_events.gd](addons/liveforge/runtime/lf_events.gd) |
+| Segments: percentage split, `IN`, numeric traits | Staged rollout of new content (50%), a testers segment, and a `veterans` segment fed by a gameplay trait | [bootstrap.py](stack/bootstrap/bootstrap.py), [main.gd](demo/patch_day/main.gd) |
+| JSON remote config | Room order (a kill switch), whole room layouts and enemy tuning, validated and clamped so dashboard typos can't break the game | [rooms.gd](demo/patch_day/rooms.gd) |
 | Environments | Development / Playtest / Production, provisioned by the bootstrap | [bootstrap.py](stack/bootstrap/bootstrap.py) |
 | Admin API | Editor tooling only; the admin key lives in EditorSettings, never in the project | [lf_dock.gd](addons/liveforge/editor/lf_dock.gd) |
 

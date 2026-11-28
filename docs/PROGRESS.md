@@ -31,6 +31,29 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 
 ## Log
 
+### Fri Nov 27 (afternoon IST)
+- **Patch Day grew to 4 rooms** after room 1, which is unchanged:
+  - *Bat Lanes*: patrol timing;
+  - *The Gallery*: casters fire telegraphed bolts, with pillars as cover;
+  - *Warden's Keep*: a charging boss whose wall slams burst into a bolt ring.
+  - Sound is synthesised in code (no files).
+- **Six new Flagsmith features and three segments** are seeded by the bootstrap and verified live:
+  - `new_rooms` staged rollout (50%; testers always);
+  - `room_order` kill switch and reorder;
+  - `room_layouts` live maps, validated;
+  - `room_tuning` live, with patch notes;
+  - `difficulty` via the `veterans` segment on `runs_completed`;
+  - `heart_pickups`.
+- **Runtime bug fixed:**
+  - Traits set while an identities request was in flight were dropped when it succeeded. `runs_completed` never reached Flagsmith, and `cohort=human` would have been lost too.
+  - Fixed with `U.settle_traits`, with tests, and verified live (the veterans segment now matches).
+- **QA scenes:**
+  - `test/visual/room_preview.tscn`, to render a room;
+  - `test/visual/flow_check.tscn`, to drive the whole game against Flagsmith.
+- **Your two changes, seen in the working tree:**
+  - `stack/env.example` → `.env.example`: CI and docs now point at the new name. My permissions can't read `.env*` files, so please commit the rename yourself.
+  - The Import local stack key in `project.godot`: left uncommitted, because it's specific to your machine.
+
 ### Fri Nov 27 (midday IST)
 - **Track 1 ran:**
   - The `flagsmith-prove-it` skill started experiments 2 (onboarding) and 3 (A/A) in Development: phases 0–7, two jobs, no failed step.
@@ -95,5 +118,5 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
    - Record the video (≤ 2:55).
    - Fill the submit form (SUBMISSION.md).
    - Post the web build in Discord for the human cohort.
-8. **Optional:** rename `stack/env.example` → `stack/.env.example`. The agent's permission rules block `.env*` paths.
+8. ~~Rename `stack/env.example` → `stack/.env.example`~~ done by you; CI and docs updated.
 9. **Optional:** file the upstream SRM issue ([draft](upstream-issue-srm.md)).

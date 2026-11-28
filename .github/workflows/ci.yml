@@ -79,7 +79,7 @@ jobs:
         if: hashFiles('stack/docker-compose.yml') != ''
         run: |
           # Interpolation reads stack/.env; use the committed example in CI.
-          if [ ! -f stack/.env ] && [ -f stack/env.example ]; then cp stack/env.example stack/.env; fi
+          if [ ! -f stack/.env ] && [ -f stack/.env.example ]; then cp stack/.env.example stack/.env; fi
           docker compose -f stack/docker-compose.yml config --quiet
 
   # End to end against REAL self-hosted Flagsmith: start the stack, let the bootstrap provision it,

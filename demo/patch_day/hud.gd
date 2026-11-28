@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Exposes what it displays (`shown_hp`, `shown_key`, `toast_texts()`) for the bot observation.
 
 const C := preload("res://demo/patch_day/pd_const.gd")
+const Sfx := preload("res://demo/patch_day/sfx.gd")
 const HEART := [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
 const MAX_TOASTS := 3
 const TOAST_SECONDS := 4.0
@@ -15,6 +16,9 @@ var _hearts: Control
 var _time_label: Label
 var _toasts: VBoxContainer
 var _loading: Label
+var _crystal_box: PanelContainer
+var _crystal_label: Label
+var _room_label: Label
 var _pop := 0.0
 var _lost_index := -1
 
@@ -55,6 +59,32 @@ func _ready() -> void:
 	_loading.visible = false
 	add_child(_loading)
 
+	# Rooms 2+ only (room 1 never calls set_crystals / set_room, so its HUD is unchanged). Both sit on
+	# the border wall rows, which every layout keeps solid, so they never cover play.
+	_crystal_box = PanelContainer.new()
+	_crystal_box.add_theme_stylebox_override("panel", C.panel_style(Color(C.INK, 0.88), Color(C.CYAN, 0.5), 1, 4, Vector4(6, 2, 6, 3)))
+	_crystal_box.position = Vector2(104, 8)
+	_crystal_label = C.label("", 11, C.CYAN)
+	_crystal_box.add_child(_crystal_label)
+	_crystal_box.visible = false
+	add_child(_crystal_box)
+	_room_label = C.label("", 10, C.SAND_LIGHT, 4)
+	_room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_room_label.size = Vector2(320, 14)
+	_room_label.position = Vector2(C.BASE_SIZE.x * 0.5 - 160, C.BASE_SIZE.y - 24)
+	_room_label.visible = false
+	add_child(_room_label)
+
+
+func set_crystals(have: int, need: int) -> void:
+	_crystal_box.visible = need > 1
+	_crystal_label.text = "Crystals %d / %d" % [have, need]
+
+
+func set_room(text: String) -> void:
+	_room_label.visible = not text.is_empty()
+	_room_label.text = text
+
 
 func set_hp(hp: int, max_value: int) -> void:
 	if hp < shown_hp:
@@ -88,6 +118,7 @@ func toast(text: String) -> void:
 		var old := _toasts.get_child(0)
 		_toasts.remove_child(old)
 		old.queue_free()
+	Sfx.play("patch")
 	var panel := PanelContainer.new()
 	var sb := C.panel_style(Color(C.NAVY, 0.94), C.GOLD, 0, 3, Vector4(10, 4, 8, 5))
 	sb.border_width_left = 3

@@ -117,6 +117,83 @@ FEATURES: list[dict[str, Any]] = [
             }
         ],
     },
+    # --- Rooms after room 1 (demo/patch_day/rooms.gd) ---
+    {
+        "name": "new_rooms",
+        "type": "STANDARD",
+        "initial_value": None,
+        "default_enabled": False,
+        "description": "Staged rollout of rooms 2-4. Off by default; on for the new_rooms_rollout segment (50% of identities) and the testers segment.",
+    },
+    {
+        "name": "room_order",
+        "type": "STANDARD",
+        "initial_value": json.dumps(["hall", "gallery", "keep"]),
+        "default_enabled": True,
+        "description": "JSON list of the rooms after room 1. Reorder them, or remove one as a kill switch (takes effect at the next room).",
+    },
+    {
+        "name": "room_layouts",
+        "type": "STANDARD",
+        "initial_value": "{}",
+        "default_enabled": True,
+        "description": 'JSON {"room id": [11 rows of 20 characters]} replacing a room\'s map live (legend in demo/patch_day/level.gd). Invalid layouts are ignored.',
+    },
+    {
+        "name": "room_tuning",
+        "type": "STANDARD",
+        "initial_value": json.dumps({
+            "hall": {"bat_speed": 120, "slime_speed": 62},
+            "gallery": {"fire_interval": 2.2, "bolt_speed": 150, "slime_speed": 62},
+            "keep": {"warden_speed": 118, "burst_count": 8, "bolt_speed": 150, "slime_speed": 62},
+        }),
+        "default_enabled": True,
+        "description": "JSON enemy tuning per room, applied live with a patch note. Values are clamped to safe ranges in the game.",
+    },
+    {
+        "name": "difficulty",
+        "type": "STANDARD",
+        "initial_value": "normal",
+        "default_enabled": True,
+        "description": "normal | hard. The veterans segment (trait runs_completed >= 1) gets hard.",
+    },
+    {
+        "name": "heart_pickups",
+        "type": "STANDARD",
+        "initial_value": None,
+        "default_enabled": True,
+        "description": "Heart potions in rooms 2-4. A candidate for a future experiment (do potions raise run completion?).",
+    },
+]
+
+
+def _rule(*conditions: dict[str, Any]) -> list[dict[str, Any]]:
+    """One ALL rule holding an ANY rule with the given conditions (Flagsmith's segment shape)."""
+    return [{"type": "ALL", "rules": [{"type": "ANY", "rules": [], "conditions": list(conditions)}], "conditions": []}]
+
+
+# Segments beyond the live event, and the overrides they drive in every environment.
+SEGMENTS: list[dict[str, Any]] = [
+    {
+        "name": "new_rooms_rollout",
+        "description": "Staged rollout of rooms 2-4: 50% of identities by a stable hash. Widen it here.",
+        "rules": _rule({"property": "$.identity.key", "operator": "PERCENTAGE_SPLIT", "value": "50"}),
+    },
+    {
+        "name": "testers",
+        "description": "The team's own runs: debug builds (cohort=dev) and editor previews (cohort=preview).",
+        "rules": _rule({"property": "cohort", "operator": "IN", "value": "dev,preview"}),
+    },
+    {
+        "name": "veterans",
+        "description": "Players who finished at least one full run (trait runs_completed >= 1).",
+        "rules": _rule({"property": "runs_completed", "operator": "GREATER_THAN_INCLUSIVE", "value": "1"}),
+    },
+]
+OVERRIDES: list[dict[str, Any]] = [
+    {"feature": "new_rooms", "segment": "testers", "enabled": True, "value": None},
+    {"feature": "new_rooms", "segment": "new_rooms_rollout", "enabled": True, "value": None},
+    {"feature": "difficulty", "segment": "veterans", "enabled": True, "value": "hard"},
 ]
 
 
@@ -545,6 +622,41 @@ def ensure_event_override(auth: str, env: dict[str, Any], feature_id: int, segme
     say(label, "created (on for players inside the window)")
 
 
+def ensure_segments(auth: str, project_id: int) -> dict[str, int]:
+    base = f"projects/{project_id}/segments/"
+    existing = {seg.get("name"): int(seg["id"]) for seg in list_all(base, auth)}
+    ids: dict[str, int] = {}
+    for spec in SEGMENTS:
+        name = spec["name"]
+        if name in existing:
+            say(f"segment {name}", f"exists (id {existing[name]}; edit it in the dashboard)")
+            ids[name] = existing[name]
+            continue
+        seg = call("POST", base, {"project": project_id, **spec}, auth)
+        say(f"segment {name}", f"created (id {seg['id']})")
+        ids[name] = int(seg["id"])
+    return ids
+
+
+def ensure_override(
+    auth: str, env: dict[str, Any], feature_id: int, segment_id: int, spec: dict[str, Any]
+) -> None:
+    label = f'  override {spec["feature"]} <- {spec["segment"]} "{env["name"]}"'
+    existing = list_all(f"features/feature-segments/?environment={env['id']}&feature={feature_id}", auth)
+    if any(int(fs.get("segment", -1)) == segment_id for fs in existing):
+        say(label, "exists")
+        return
+    value = spec["value"]
+    body = {
+        "enabled": spec["enabled"],
+        # A flag without a value still needs a value object; an empty string reads as "no value".
+        "feature_state_value": {"type": "unicode", "string_value": "" if value is None else str(value)},
+        "feature_segment": {"segment": segment_id},
+    }
+    call("POST", f"environments/{env['api_key']}/features/{feature_id}/create-segment-override/", body, auth)
+    say(label, "created" + ("" if value is None else f" (value {value})"))
+
+
 def copy_caddy_root_cert() -> str | None:
     if DOMAIN:
         return None  # public mode uses Let's Encrypt
@@ -631,6 +743,10 @@ def main() -> None:
     segment_id = ensure_event_segment(auth, project["id"])
     for env in environments.values():
         ensure_event_override(auth, env, feature_ids[EVENT_FEATURE], segment_id)
+    segment_ids = ensure_segments(auth, project["id"])
+    for env in environments.values():
+        for spec in OVERRIDES:
+            ensure_override(auth, env, feature_ids[spec["feature"]], segment_ids[spec["segment"]], spec)
     credentials["caddy_root_cert"] = copy_caddy_root_cert()
     save_credentials(credentials)
     self_check(environments["Development"])

@@ -17,7 +17,7 @@ You only need Docker (Docker Desktop on Windows/macOS).
 
 ```sh
 cd stack
-cp env.example .env        # optional for local dev; edit the secrets
+cp .env.example .env       # optional for local dev; edit the secrets
 docker compose up -d       # first start takes 1-2 minutes (migrations)
 docker compose logs -f bootstrap
 ```
@@ -52,6 +52,23 @@ Seeded flags (in all three environments):
 | `dash_enabled` | standard | enabled (replaces `double_jump`, which older stacks may still have) |
 | `patch_notes_enabled` | standard | enabled |
 | `onboarding_style` | multivariate | enabled, control `"guided"`; variant key `learn_by_doing` (value `"learn_by_doing"`, 0 % by default) |
+| `aa_check` | multivariate | enabled, control `"a"`; variant key `b` (0 % by default). The A/A check, never read by the game |
+| `live_event` | standard | disabled; JSON content switched on by the `live_event_window` segment |
+| `new_rooms` | standard | **disabled**: rooms 2–4 are a staged rollout, switched on by the `new_rooms_rollout` and `testers` segments |
+| `room_order` | standard | enabled, `["hall", "gallery", "keep"]`. Reorder, or remove a room as a kill switch |
+| `room_layouts` | standard | enabled, `{}`. `{"hall": [11 rows of 20 characters]}` replaces a map; invalid layouts are ignored |
+| `room_tuning` | standard | enabled, JSON enemy speeds, fire interval and burst size per room, applied live |
+| `difficulty` | standard | enabled, `"normal"`; `"hard"` for the `veterans` segment |
+| `heart_pickups` | standard | enabled |
+
+Seeded segments (project-wide), each with an override in every environment:
+
+| Segment | Rule | Override |
+|---|---|---|
+| `live_event_window` | trait `local_day` within the event dates (`LIVEFORGE_EVENT_START`/`END`) | `live_event` on, with JSON content |
+| `new_rooms_rollout` | `PERCENTAGE_SPLIT` 50 on the identity key (a stable hash) | `new_rooms` on |
+| `testers` | trait `cohort` `IN` `dev,preview` (debug builds and editor previews) | `new_rooms` on |
+| `veterans` | trait `runs_completed` ≥ 1 (sent by the game after a full run) | `difficulty` = `hard` |
 
 Every environment also has the **Flagsmith database** warehouse enabled, so `POST /api/v1/events`
 is accepted (202) and experiments can compute results.

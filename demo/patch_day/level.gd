@@ -1,8 +1,14 @@
 extends Node2D
-## Room 1 layout (ASCII), its collision, the boss's path grid, and the tile renderer.
+## A room layout (ASCII, 20 x 11), its collision, the enemies' path grid, and the tile renderer.
+## Room 1 uses LAYOUT; later rooms pass their own (rooms.gd, possibly served by Flagsmith).
 ## Legend: # wall · b wall with banner · . floor · ^ spikes · P player · B boss · C crystal · O portal
+##         s slime (chaser) · h / v bat patrolling horizontally / vertically · t caster (shoots)
+##         W warden (charging boss that bursts bolts) · + heart potion
 
 const C := preload("res://demo/patch_day/pd_const.gd")
+## Characters a layout may use; markers sit on floor.
+const LEGEND := "#b.^PBCOshvtW+"
+const ENEMY_MARKERS := "shvtW"
 
 const LAYOUT := [
 	"##b####b####b####b##",
@@ -20,8 +26,13 @@ const LAYOUT := [
 
 var spawn := Vector2.ZERO
 var boss_spawn := Vector2.ZERO
+## First crystal (room 1 has exactly one); `crystals` lists them all.
 var crystal_pos := Vector2.ZERO
+var crystals: Array[Vector2] = []
 var portal_pos := Vector2.ZERO
+## Enemy spawns in reading order: {"kind": "s" | "h" | "v" | "t" | "W", "pos": Vector2}.
+var enemies: Array[Dictionary] = []
+var hearts: Array[Vector2] = []
 var walls: Array[Rect2] = []
 var hazards: Array[Rect2] = []
 var astar := AStarGrid2D.new()
@@ -30,11 +41,12 @@ var _banner := {}
 var _floor_variant := {}
 
 
-func _init() -> void:
+## `layout` must already be valid (rooms.gd validates anything that comes from Flagsmith).
+func _init(layout: Array = LAYOUT) -> void:
 	name = "Level"
 	z_index = -10
 	for y in C.ROWS:
-		var row: String = LAYOUT[y]
+		var row: String = layout[y]
 		for x in C.COLS:
 			var ch := row[x]
 			var cell := Vector2i(x, y)
@@ -50,9 +62,16 @@ func _init() -> void:
 				"B":
 					boss_spawn = cell_center(cell)
 				"C":
-					crystal_pos = cell_center(cell)
+					if crystals.is_empty():
+						crystal_pos = cell_center(cell)
+					crystals.append(cell_center(cell))
 				"O":
 					portal_pos = cell_center(cell)
+				"+":
+					hearts.append(cell_center(cell))
+				_:
+					if ENEMY_MARKERS.contains(ch):
+						enemies.append({"kind": ch, "pos": cell_center(cell)})
 			var h := absi(hash(cell)) % 100
 			_floor_variant[cell] = C.T_FLOOR_STONES if h < 3 else (C.T_FLOOR_SPECK if h < 28 else C.T_FLOOR)
 	_build_wall_rects()
@@ -97,6 +116,16 @@ func world_to_cell(p: Vector2) -> Vector2i:
 
 func bounds() -> Rect2:
 	return Rect2(0, 0, C.COLS * C.CELL, C.ROWS * C.CELL)
+
+
+## Next point on the grid path from `from_pos` toward `to_pos` (to_pos itself when there's no path).
+func next_waypoint(from_pos: Vector2, to_pos: Vector2) -> Vector2:
+	var from := world_to_cell(from_pos)
+	var to := world_to_cell(to_pos)
+	if not astar.is_in_boundsv(from) or not astar.is_in_boundsv(to) or astar.is_point_solid(to):
+		return to_pos
+	var path := astar.get_point_path(from, to, true)
+	return path[1] if path.size() >= 2 else to_pos
 
 
 ## True if a circle of `radius` can travel from a to b without touching a wall (sampled).

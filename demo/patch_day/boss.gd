@@ -5,6 +5,7 @@ extends CharacterBody2D
 ## `speed` is live-tuned: boss.tscn binds it to the `boss_speed` flag via
 ## metadata/_liveforge_bindings, so it is read every frame (the charge scales with it).
 
+signal windup_started
 signal charge_started
 signal slammed
 
@@ -23,6 +24,8 @@ enum Mode { CHASE, WINDUP, CHARGE, RECOVER }
 
 @export var speed := 140.0
 @export var accel := 650.0
+## Sprite tile (room 1's boss keeps the default; the Warden in room 4 uses another).
+@export var tile := C.T_BOSS
 
 ## level.gd instance (path grid + line-of-sight); set by the room.
 var level: Level
@@ -51,7 +54,7 @@ func _ready() -> void:
 	circle.radius = RADIUS
 	shape.shape = circle
 	add_child(shape)
-	_sprite = C.make_tile_sprite(C.T_BOSS, 3.0)
+	_sprite = C.make_tile_sprite(tile, 3.0)
 	_sprite.position = Vector2(0, -18)
 	add_child(_sprite)
 
@@ -116,6 +119,7 @@ func _physics_process(delta: float) -> void:
 					mode = Mode.WINDUP
 					_mode_left = WINDUP_SEC
 					_aim = (tp - global_position).normalized()
+					windup_started.emit()
 				_repath -= delta
 				if clear:
 					_waypoint = tp
