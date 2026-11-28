@@ -50,6 +50,25 @@ func test_progress_records_rooms_and_runs() -> void:
 	assert_false(Progress.first_time_story(s, "intro"), "stories show once")
 
 
+## Regression: a save from before stars existed (only runs_completed) made the defaults come back as
+## read-only constants, and clearing room 1 failed with "Invalid assignment on read-only value".
+func test_old_save_loads_writable_progress() -> void:
+	var file := "user://gut_old_save.cfg"
+	var old := ConfigFile.new()
+	old.set_value(Progress.SECTION, "runs_completed", 1)
+	assert_eq(old.save(file), OK)
+	var s := Progress.load_stats(file)
+	assert_eq(s["runs_completed"], 1, "old value kept")
+	assert_true(Progress.record_room(s, Rooms.ROOM_1_ID, 3, 0, 1), "stars can be written")
+	assert_true(Progress.first_time_story(s, "intro"), "story list can be written")
+	Progress.save_stats(s, file)
+	var again := Progress.load_stats(file)
+	assert_eq(Progress.total_stars(again), 3, "round-trips")
+	assert_eq(again["story_seen"], ["intro"])
+	assert_true(Progress.record_room(again, "hall", 2, 0, 2), "a loaded save stays writable")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+
 func test_blank_progress_is_independent() -> void:
 	var a := Progress.blank()
 	Progress.record_room(a, "hall", 3, 0, 1)

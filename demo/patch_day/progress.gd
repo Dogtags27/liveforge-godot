@@ -29,24 +29,29 @@ static func blank() -> Dictionary:
 	return DEFAULTS.duplicate(true)
 
 
-static func load_stats() -> Dictionary:
+## Loads the save. Keys missing from an older save keep their (writable) defaults: never hand out
+## DEFAULTS' own dictionaries or arrays, which are read-only constants.
+static func load_stats(file := "") -> Dictionary:
 	var out := blank()
 	var cfg := ConfigFile.new()
-	if cfg.load(path()) != OK:
+	if cfg.load(file if not file.is_empty() else path()) != OK:
 		return out
 	for key: String in DEFAULTS:
-		var v: Variant = cfg.get_value(SECTION, key, DEFAULTS[key])
+		if not cfg.has_section_key(SECTION, key):
+			continue
+		var v: Variant = cfg.get_value(SECTION, key)
 		if typeof(v) == typeof(DEFAULTS[key]) or (DEFAULTS[key] is float and v is int):
-			out[key] = v
+			out[key] = v.duplicate(true) if (v is Dictionary or v is Array) else v
 	return out
 
 
-static func save_stats(stats: Dictionary) -> void:
+static func save_stats(stats: Dictionary, file := "") -> void:
+	var target := file if not file.is_empty() else path()
 	var cfg := ConfigFile.new()
-	cfg.load(path())
+	cfg.load(target)
 	for key: String in DEFAULTS:
 		cfg.set_value(SECTION, key, stats.get(key, DEFAULTS[key]))
-	cfg.save(path())
+	cfg.save(target)
 
 
 ## A room was cleared: count it and keep its best star rating. Returns true for a new best.
