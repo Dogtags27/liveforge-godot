@@ -116,9 +116,14 @@ What we learned, reported rather than hidden:
 - Analysing the results exposed a guardrail-verdict bug in our editor. We fixed it, with tests, before any decision.
 
 Full write-up: experiments/onboarding/ANALYSIS.md. The raw Flagsmith payloads are in results.json and aa_results.json.
+
+About the screenshots: they show the live Flagsmith page (28 Nov, 11:04 UTC). It includes two human players who joined after the results of record, so it reads 367/324 and +14.0%. The results of record above were taken at 06:41 UTC from bot traffic only.
 ```
 
-**[Track 1] Screenshots (max 3):** the onboarding results table, the `room_1_time` guardrail view, and the A/A results.
+**[Track 1] Screenshots (3):** `demo-video/out/submission/` (outside the repo):
+1. `t1_1_onboarding_experiment_results.jpg`
+2. `t1_2_aa_check_results.jpg`
+3. `t1_3_metrics_from_real_events.jpg`
 
 **[Track 3] How did you build on self-hosted Flagsmith?**
 ```text
@@ -203,6 +208,7 @@ What got in the way (the evidence is in our repo):
 - srm_p_value is always null on 2.295.2, so we compute the sample ratio ourselves (docs/upstream-issue-srm.md).
 - Mean metrics count every exposed identity, so a non-finisher counts as 0 s and completion leaks into a time metric. A "converters only" option, or a clear note in the docs, would help.
 - Reading experiment results requires environment admin. A view-only reviewer gets 403, and the UI says "Data warehouse not configured" rather than naming a missing permission.
+- The results banner says "71% Winner Probability Confirmed … Consider rolling out b" for our A/A test, which is 71%, well below the 95% win threshold. A "not yet conclusive" state would stop teams shipping noise.
 - The CLI has no experiment or metric commands yet, so everything goes through flagsmith api.
 
 What we would like next: CLI experiment and metric commands, a read-only experiments permission, converter-only Means, and a Godot SDK listed in the docs. We would love Liveforge to be it.
