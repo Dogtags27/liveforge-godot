@@ -1,0 +1,38 @@
+{
+  "about": "Patch Day story slides. One source for the game (story.gd) and the voice generator (tools/make_voices.py). Keep lines short, simple and silly. The intro is shown before room 1, which hosts the onboarding experiment: it must never mention goals or controls.",
+  "speakers": {
+    "patchy": {"name": "Patchy", "tile": 84, "color": "d176d0",
+      "voice": "A goofy, excitable old wizard from a cartoon for kids. High energy, a bit panicky, warm and silly. Clear English."},
+    "byte": {"name": "Sir Byte", "tile": 96, "color": "c0cbdc",
+      "voice": "A brave but slightly sleepy young knight from a kids cartoon. Short, deadpan, friendly. Clear English."},
+    "batty": {"name": "Batty", "tile": 120, "color": "eaa56c",
+      "voice": "A tiny, squeaky, hyperactive cartoon bat. Very high pitched and fast, giggly. Clear English."},
+    "caster": {"name": "The Caster", "tile": 111, "color": "ff706d",
+      "voice": "A dramatic, snooty cartoon art-villain who thinks he is a great painter. Theatrical and posh. Clear English."},
+    "warden": {"name": "The Warden", "tile": 109, "color": "feae34",
+      "voice": "A big grumpy cartoon giant with a booming deep voice, more silly than scary, like a cranky uncle. Clear English."}
+  },
+  "chapters": {
+    "intro": [
+      {"id": "intro_1", "speaker": "patchy", "scene": "panic", "text": "Oh no, oh no! Someone pushed an update on a Friday!"},
+      {"id": "intro_2", "speaker": "patchy", "scene": "buggy", "text": "Now the whole dungeon is buggy. The torches are sneezing!"},
+      {"id": "intro_3", "speaker": "byte", "scene": "hero", "text": "Don't worry, Patchy. I've got this. Probably."}
+    ],
+    "hall": [
+      {"id": "hall_1", "speaker": "batty", "scene": "bats", "text": "Squeak! We fly left. Then right. Then left again! Forever!"},
+      {"id": "hall_2", "speaker": "patchy", "scene": "advice_bats", "text": "They never stop. Wait for a gap, then run!"}
+    ],
+    "gallery": [
+      {"id": "gallery_1", "speaker": "caster", "scene": "caster", "text": "Hold still! I am painting you... with magic bolts!"},
+      {"id": "gallery_2", "speaker": "patchy", "scene": "advice_pillars", "text": "Hide behind the pillars. Art critics do it all the time."}
+    ],
+    "keep": [
+      {"id": "keep_1", "speaker": "warden", "scene": "warden", "text": "WHO touched my dungeon? I liked it buggy!"},
+      {"id": "keep_2", "speaker": "patchy", "scene": "advice_warden", "text": "He charges like a grumpy goat. Make him bonk a wall!"}
+    ],
+    "ending": [
+      {"id": "end_1", "speaker": "warden", "scene": "warden_sad", "text": "Fine. FINE. The dungeon is fixed. I'm going to my room."},
+      {"id": "end_2", "speaker": "patchy", "scene": "party", "text": "You did it! Next time, hide new stuff behind a feature flag!"}
+    ]
+  }
+}

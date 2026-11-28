@@ -1,0 +1,135 @@
+{
+  "note": "Written by tools/make_voices.py. Voice ids are Gradium voice ids; no key is stored.",
+  "speakers": {
+    "patchy": {
+      "name": "Patchy",
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1",
+      "source": "voice-design",
+      "prompt": "Masculine, elderly. Goofy cartoon wizard. Standard British accent. Excited, panicky, silly. A high, wobbly, crackly voice with a fast, bouncy pace. A goofy, excitable old wizard from a cartoon for kids. High energy, a bit panicky, warm and silly. Clear English.",
+      "prompt_sha1": "498d179453496f29acd055c17c9386070d3ff01f",
+      "expires_at": "2026-12-28T03:49:51.121127Z"
+    },
+    "byte": {
+      "name": "Sir Byte",
+      "voice_id": "vox_emb_1jMOeUTNW69IrY2B",
+      "source": "voice-design",
+      "prompt": "Masculine, young adult. Cartoon knight. Standard American accent. Deadpan, sleepy, friendly. A flat, mellow, medium-low voice with a slow, dry delivery. A brave but slightly sleepy young knight from a kids cartoon. Short, deadpan, friendly. Clear English.",
+      "prompt_sha1": "44d8fd5b338cb49e2caaa523a408d0e067b69c29",
+      "expires_at": "2026-12-28T03:50:13.066812Z"
+    },
+    "batty": {
+      "name": "Batty",
+      "voice_id": "vox_emb_ZOc7uHmk8JKm0l7v",
+      "source": "voice-design",
+      "prompt": "Gender neutral, child. Tiny cartoon bat. Standard American accent. Giggly, hyperactive. A very high, squeaky, chirpy voice with a very fast pace. A tiny, squeaky, hyperactive cartoon bat. Very high pitched and fast, giggly. Clear English.",
+      "prompt_sha1": "13f3f9ddfa96e6baddba9de3be0ab3981333d015",
+      "expires_at": "2026-12-28T03:50:13.474379Z"
+    },
+    "caster": {
+      "name": "The Caster",
+      "voice_id": "vox_emb_MGw2LZ9Y59iMtttS",
+      "source": "voice-design",
+      "prompt": "Masculine, middle-aged. Snooty cartoon painter. Posh British accent. Theatrical, haughty, dramatic. A bright, nasal, plummy voice with a grand, drawn-out delivery. A dramatic, snooty cartoon art-villain who thinks he is a great painter. Theatrical and posh. Clear English.",
+      "prompt_sha1": "5379e63b91eda1d37c74445a401fa95038e77da2",
+      "expires_at": "2026-12-28T03:50:13.877062Z"
+    },
+    "warden": {
+      "name": "The Warden",
+      "voice_id": "vox_emb_BIGi3uVY7WzsSO8Y",
+      "source": "voice-design",
+      "prompt": "Masculine, middle-aged. Grumpy cartoon giant. Standard American accent. Cranky, grumbling, silly. A very low, booming, gravelly voice with a slow, heavy pace. A big grumpy cartoon giant with a booming deep voice, more silly than scary, like a cranky uncle. Clear English.",
+      "prompt_sha1": "82f2ab1d2d6b99f562a67776916619bffc579786",
+      "expires_at": "2026-12-28T03:50:14.109567Z"
+    }
+  },
+  "lines": {
+    "intro_1": {
+      "speaker": "patchy",
+      "text": "Oh no, oh no! Someone pushed an update on a Friday!",
+      "sha1": "7e1b2aedf2495c810ffb7efec0f3aaf302b2b4d0",
+      "file": "res://demo/patch_day/audio/voice/intro_1.wav",
+      "duration_sec": 4.32,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    },
+    "intro_2": {
+      "speaker": "patchy",
+      "text": "Now the whole dungeon is buggy. The torches are sneezing!",
+      "sha1": "d55d91a9aadb6c48e7f8bd719c5b16dab6590598",
+      "file": "res://demo/patch_day/audio/voice/intro_2.wav",
+      "duration_sec": 4.24,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    },
+    "intro_3": {
+      "speaker": "byte",
+      "text": "Don't worry, Patchy. I've got this. Probably.",
+      "sha1": "0cb34794c4589cc0bbe3cf9bc10a76adfb78831d",
+      "file": "res://demo/patch_day/audio/voice/intro_3.wav",
+      "duration_sec": 3.68,
+      "voice_id": "vox_emb_1jMOeUTNW69IrY2B"
+    },
+    "hall_1": {
+      "speaker": "batty",
+      "text": "Squeak! We fly left. Then right. Then left again! Forever!",
+      "sha1": "4383a90129548c7489047da3cb1f4ce34cfda0ab",
+      "file": "res://demo/patch_day/audio/voice/hall_1.wav",
+      "duration_sec": 5.92,
+      "voice_id": "vox_emb_ZOc7uHmk8JKm0l7v"
+    },
+    "hall_2": {
+      "speaker": "patchy",
+      "text": "They never stop. Wait for a gap, then run!",
+      "sha1": "444c8d71c3cea43b29192a46143d1fc3d920baff",
+      "file": "res://demo/patch_day/audio/voice/hall_2.wav",
+      "duration_sec": 4.0,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    },
+    "gallery_1": {
+      "speaker": "caster",
+      "text": "Hold still! I am painting you... with magic bolts!",
+      "sha1": "6b11ba4e101c20a9569f671e5f80bd6c614eafd1",
+      "file": "res://demo/patch_day/audio/voice/gallery_1.wav",
+      "duration_sec": 4.64,
+      "voice_id": "vox_emb_MGw2LZ9Y59iMtttS"
+    },
+    "gallery_2": {
+      "speaker": "patchy",
+      "text": "Hide behind the pillars. Art critics do it all the time.",
+      "sha1": "9b0c76ae104a1649ef912f775600bca08fd985d3",
+      "file": "res://demo/patch_day/audio/voice/gallery_2.wav",
+      "duration_sec": 4.24,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    },
+    "keep_1": {
+      "speaker": "warden",
+      "text": "WHO touched my dungeon? I liked it buggy!",
+      "sha1": "1a766500c6ce74041003dc60b57e9e67e0b06eb1",
+      "file": "res://demo/patch_day/audio/voice/keep_1.wav",
+      "duration_sec": 4.0,
+      "voice_id": "vox_emb_BIGi3uVY7WzsSO8Y"
+    },
+    "keep_2": {
+      "speaker": "patchy",
+      "text": "He charges like a grumpy goat. Make him bonk a wall!",
+      "sha1": "60ad566ec8d23f35e36c71ffe9ad9a1b8e8c7cca",
+      "file": "res://demo/patch_day/audio/voice/keep_2.wav",
+      "duration_sec": 4.08,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    },
+    "end_1": {
+      "speaker": "warden",
+      "text": "Fine. FINE. The dungeon is fixed. I'm going to my room.",
+      "sha1": "0ff1d63defe4bf87b5185b61c1f0a15be79fa0ac",
+      "file": "res://demo/patch_day/audio/voice/end_1.wav",
+      "duration_sec": 5.92,
+      "voice_id": "vox_emb_BIGi3uVY7WzsSO8Y"
+    },
+    "end_2": {
+      "speaker": "patchy",
+      "text": "You did it! Next time, hide new stuff behind a feature flag!",
+      "sha1": "b5fdad11132e91604bf85abd3e633a935b593651",
+      "file": "res://demo/patch_day/audio/voice/end_2.wav",
+      "duration_sec": 5.12,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    }
+  }
+}
