@@ -34,7 +34,8 @@ Liveforge — open-source live-ops for Godot, on self-hosted Flagsmith
 >   - a 50% percentage-split staged rollout of new rooms, plus a `testers` segment (`IN`);
 >   - a `veterans` segment on a gameplay trait (`runs_completed`) that serves hard mode.
 > - **JSON remote config as live content:**
->   - room order (a kill switch), whole room layouts and enemy tuning;
+>   - room order (a kill switch), whole room layouts, enemy tuning and par times;
+>   - home-screen splash lines;
 >   - validated and clamped in the game, applied mid-run with patch notes.
 > - Multivariate flags.
 > - Experiments:

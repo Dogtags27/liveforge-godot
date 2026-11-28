@@ -45,6 +45,8 @@ var difficulty := "normal"
 var tuning := {}
 var state := State.PLAYING
 var deaths := 0
+## Times the player was hurt (the "No hits" star).
+var hits := 0
 var elapsed := 0.0
 var started := false
 var collected := 0
@@ -238,6 +240,10 @@ func _check_damage() -> void:
 		if h.grow(-6.0).has_point(player.position):
 			_hurt(h.get_center())
 			return
+	var spike: Variant = level.raised_spike_at(player.position)
+	if spike != null:
+		_hurt(spike)
+		return
 	for e in enemies:
 		if not e.get("awake"):
 			continue
@@ -281,6 +287,7 @@ func _on_warden_slam() -> void:
 func _hurt(source: Vector2) -> bool:
 	if not player.take_hit(source):
 		return false
+	hits += 1
 	hud.set_hp(player.hp, player.max_hp)
 	Sfx.play("hurt")
 	_shake = maxf(_shake, 0.6)

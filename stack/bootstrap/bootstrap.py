@@ -158,6 +158,20 @@ FEATURES: list[dict[str, Any]] = [
         "description": "normal | hard. The veterans segment (trait runs_completed >= 1) gets hard.",
     },
     {
+        "name": "splash_texts",
+        "type": "STANDARD",
+        "initial_value": "[]",
+        "default_enabled": True,
+        "description": "JSON list of home-screen splash lines (Minecraft-style). Empty = built-in lines. Lines that mention goals or controls are dropped, to protect the onboarding experiment.",
+    },
+    {
+        "name": "story_enabled",
+        "type": "STANDARD",
+        "initial_value": None,
+        "default_enabled": True,
+        "description": "Story slides between rooms (shown once per device). A kill switch, and a ready experiment: does the story raise run completion?",
+    },
+    {
         "name": "heart_pickups",
         "type": "STANDARD",
         "initial_value": None,

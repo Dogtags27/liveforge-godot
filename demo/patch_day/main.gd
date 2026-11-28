@@ -1,21 +1,27 @@
 extends Node
-## *Patch Day* entry point (main scene: res://demo/patch_day/main.tscn): title → room 1 → results.
+## *Patch Day* entry point (main scene: res://demo/patch_day/main.tscn).
+##
+## Flow:
+##   home screen → story "intro" (first time only) → room 1 → ROOM CLEARED (press NEXT)
+##     → story for the next room (first time) → room → … → story "ending" → results → home
+## Esc / P pauses any room. Nothing starts without a button press.
 ##
 ## Experiment events (exact names from experiments/onboarding/PREREGISTRATION.md):
 ##   room_1_complete         when the player exits room 1 alive (first clear of the session only)
 ##   room_1_time (value)     seconds from the first input to the exit
-##   quit_before_room_1      the session ends before room_1_complete (window close, Esc, bot quit)
+##   quit_before_room_1      the session ends before room_1_complete (window close, quit, bot quit)
 ##   room_1_death (value)    optional extra: running death count
-## Bot mode: `-- --bot [--bot-speed=4] [--bot-max-seconds=240]` (see bot_runner.gd, bots/crowd.py).
+## Bot mode: `-- --bot [--bot-speed=4] [--bot-max-seconds=240]` (see bot_runner.gd, bots/crowd.py) goes
+## straight to room 1 and ends there: no menus, stories or later rooms.
 ## QA only: `-- --patch-day-onboarding=guided|learn_by_doing` forces a style and disables the exposure.
 ##
 ## After room 1 (rooms.gd, all served by Flagsmith): if `new_rooms` is on for this player (staged
 ## rollout), the rooms in `room_order` follow, re-read at every transition so a room can be pulled
-## mid-run. Events for future experiments (room 1 events are unchanged):
+## mid-run. `story_enabled` switches the story slides. Events for future experiments:
 ##   room_complete (value)   a later room cleared; value = room number
 ##   death (value)           a death in a later room; value = room number
 ##   run_complete (value)    every room cleared; value = total seconds
-## Trait `runs_completed` (saved locally) drives the `veterans` segment, which gets difficulty "hard".
+## Trait `runs_completed` (saved locally, progress.gd) drives the `veterans` segment ("hard").
 
 const C := preload("res://demo/patch_day/pd_const.gd")
 const InputSetup := preload("res://demo/patch_day/input_setup.gd")
@@ -26,10 +32,11 @@ const Results := preload("res://demo/patch_day/results.gd")
 const BotRunner := preload("res://demo/patch_day/bot_runner.gd")
 const NewRoom := preload("res://demo/patch_day/room.gd")
 const Rooms := preload("res://demo/patch_day/rooms.gd")
-const RoomCard := preload("res://demo/patch_day/room_card.gd")
+const RoomClear := preload("res://demo/patch_day/room_clear.gd")
+const Story := preload("res://demo/patch_day/story.gd")
+const Pause := preload("res://demo/patch_day/pause.gd")
+const Progress := preload("res://demo/patch_day/progress.gd")
 const Sfx := preload("res://demo/patch_day/sfx.gd")
-const SAVE_PATH := "user://patch_day.cfg"
-const ROOM_1_TITLE := "The Crypt"
 
 var bot_mode := false
 var room: Room
@@ -41,11 +48,12 @@ var _quit_tracked := false
 var _closing := false
 var _room_seconds := -1.0
 var _deaths := 0
-## The run in progress: one entry per room played ({number, title, seconds, deaths, crystals}).
+## The run in progress: one entry per room played ({number, title, seconds, deaths, crystals, stars}).
 var _run: Array = []
 var _played: Array[String] = []
 var _stage: Node
-var _runs_completed := 0
+var _pause: Node
+var _stats: Dictionary = {}
 
 
 func _ready() -> void:
@@ -92,23 +100,45 @@ func _setup_display() -> void:
 		win.move_to_center()
 
 
-# --- Flow ---------------------------------------------------------------------------------------------------
+# --- Screens --------------------------------------------------------------------------------------------
 
 func _show_title() -> void:
-	_clear_screen()
+	_clear_all()
 	var t := Title.new()
-	t.start_requested.connect(_start_room, CONNECT_ONE_SHOT)
+	t.stats = _stats
+	t.start_requested.connect(_begin_run, CONNECT_ONE_SHOT)
+	t.quit_requested.connect(_request_quit)
 	_screen = t
 	add_child(t)
 
 
-func _start_room() -> void:
+func _begin_run() -> void:
 	_clear_screen()
-	_clear_stage()
+	_play_story("intro", _start_room)
+
+
+## Shows a story chapter the first time on this device (if `story_enabled`), then calls `then`.
+func _play_story(chapter: String, then: Callable) -> void:
+	_clear_screen()
+	if not Liveforge.is_enabled("story_enabled", true) or not Story.has_chapter(chapter) \
+			or not Progress.first_time_story(_stats, chapter):
+		then.call()
+		return
+	Progress.save_stats(_stats)
+	var s := Story.new()
+	s.chapter = chapter
+	var done := func(_skipped: bool) -> void:
+		_clear_screen()
+		then.call()
+	s.finished.connect(done, CONNECT_ONE_SHOT)
+	_screen = s
+	add_child(s)
+
+
+func _start_room() -> void:
+	_clear_all()
 	_run.clear()
 	_played.clear()
-	if room:
-		room.queue_free()
 	room = RoomScene.instantiate()
 	room.practice = _completed
 	room.completed.connect(_on_room_completed)
@@ -130,6 +160,22 @@ func _clear_stage() -> void:
 		_stage = null
 
 
+func _clear_all() -> void:
+	_resume()
+	_clear_screen()
+	_clear_stage()
+	if room:
+		room.queue_free()
+		room = null
+
+
+func _go_home() -> void:
+	_clear_all()
+	_show_title()
+
+
+# --- Room 1 (the onboarding experiment) ----------------------------------------------------------------
+
 func _on_room_completed(seconds: float, deaths: int) -> void:
 	var counted := not room.practice and not _completed
 	if counted:
@@ -142,10 +188,13 @@ func _on_room_completed(seconds: float, deaths: int) -> void:
 	if bot_mode:
 		_bot.finish("complete")
 		return
-	_run = [{"number": 1, "title": ROOM_1_TITLE, "seconds": seconds, "deaths": deaths, "crystals": 1}]
+	var hits := int(room.hits)
 	_played.clear()
+	_record_room(Rooms.ROOM_1_ID, 1, Rooms.ROOM_1_TITLE, seconds, deaths, hits, 1, "normal")
+	var finished_room := room
 	await get_tree().create_timer(0.9).timeout
-	_advance()
+	if room == finished_room and room != null:   # still here (not sent home meanwhile)
+		_show_room_clear()
 
 
 func _on_player_died(deaths: int) -> void:
@@ -161,6 +210,145 @@ func _track_quit() -> void:
 	Liveforge.track("quit_before_room_1")
 
 
+# --- Rooms after room 1 ----------------------------------------------------------------------------------
+
+## The next room this run: the first room in Flagsmith's current `room_order` not yet played, if
+## `new_rooms` is on for this player. "" ends the run.
+func _next_room_id() -> String:
+	if not Liveforge.is_enabled("new_rooms", false):
+		return ""
+	for id in Rooms.sequence(Liveforge.get_json("room_order", Rooms.DEFAULT_ORDER)):
+		if not _played.has(id):
+			return id
+	return ""
+
+
+## Stars, progress and the run entry for a cleared room.
+func _record_room(id: String, number: int, title: String, seconds: float, deaths: int, hits: int, crystals: int, difficulty: String) -> void:
+	var rules := Rooms.star_rules(seconds, hits, Rooms.par_for(id, Liveforge.get_json("room_tuning", {})))
+	var stars := Rooms.stars_of(rules)
+	var improved := Progress.record_room(_stats, id, stars, deaths, crystals)
+	Progress.save_stats(_stats)
+	_run.append({"id": id, "number": number, "title": title, "seconds": seconds, "deaths": deaths,
+			"crystals": crystals, "stars": stars, "rules": rules, "new_best": improved, "difficulty": difficulty})
+
+
+func _show_room_clear() -> void:
+	var last: Dictionary = _run[-1]
+	var rc := RoomClear.new()
+	rc.room_title = str(last["title"])
+	rc.seconds = float(last["seconds"])
+	rc.rules = last["rules"]
+	rc.new_best = bool(last["new_best"]) and int(last["stars"]) > 1
+	rc.last_room = _next_room_id().is_empty()
+	rc.next_pressed.connect(_advance, CONNECT_ONE_SHOT)
+	rc.home_pressed.connect(_go_home, CONNECT_ONE_SHOT)
+	_clear_screen()
+	_screen = rc
+	add_child(rc)
+
+
+func _advance() -> void:
+	_clear_screen()
+	var id := _next_room_id()
+	if id.is_empty():
+		_finish_run()
+		return
+	_play_story(id, func() -> void: _start_new_room(id, _run.size() + 1))
+
+
+func _start_new_room(id: String, number: int) -> void:
+	_resume()
+	if room:
+		room.queue_free()
+		room = null
+	_clear_stage()
+	var r := NewRoom.new()
+	r.room_id = id
+	r.room_number = number
+	r.completed.connect(func(seconds: float, deaths: int, crystals: int) -> void:
+		_on_new_room_completed(r, id, number, seconds, deaths, crystals))
+	r.player_died.connect(func(_d: int) -> void: Liveforge.track("death", number))
+	_stage = r
+	add_child(r)
+
+
+func _on_new_room_completed(r: Node, id: String, number: int, seconds: float, deaths: int, crystals: int) -> void:
+	_played.append(id)
+	Liveforge.track("room_complete", number)
+	_record_room(id, number, str(r.get("title")), seconds, deaths, int(r.get("hits")), crystals, str(r.get("difficulty")))
+	await get_tree().create_timer(0.9).timeout
+	if r == _stage:
+		_show_room_clear()
+
+
+func _finish_run() -> void:
+	if _run.size() <= 1:
+		# Only room 1 (no new rooms for this player): back home, where Play starts again.
+		_go_home()
+		return
+	var difficulty := "normal"
+	for e: Variant in _run:
+		if str((e as Dictionary).get("difficulty", "")) == "hard":
+			difficulty = "hard"
+	var total := Results.total_seconds(_run)
+	Liveforge.track("run_complete", snappedf(total, 0.01))
+	var event: Dictionary = preload("res://demo/patch_day/live_event.gd").current()
+	var mult := float(event.get("crystal_multiplier", 1.0)) if not event.is_empty() else 1.0
+	var best := Progress.record_run(_stats, total, Results.score(_run, mult))
+	Progress.save_stats(_stats)
+	if Liveforge.preview_persona().is_empty():
+		Liveforge.set_trait("runs_completed", int(_stats["runs_completed"]))
+	Liveforge.flush()
+	var run := _run.duplicate()
+	_play_story("ending", func() -> void: _show_results(run, difficulty, best))
+
+
+func _show_results(run: Array, difficulty: String, best: Dictionary) -> void:
+	_clear_screen()
+	var res := Results.new()
+	res.rooms = run
+	res.difficulty = difficulty
+	res.best_time = bool(best.get("best_time", false))
+	res.best_score = bool(best.get("best_score", false))
+	res.again_requested.connect(_begin_run, CONNECT_ONE_SHOT)
+	res.home_requested.connect(_go_home, CONNECT_ONE_SHOT)
+	_screen = res
+	add_child(res)
+
+
+## `runs_completed` is kept on this device and sent as a trait, so Flagsmith's `veterans` segment can
+## target returning players. A value given on the command line or by a preview persona is kept.
+func _load_progress() -> void:
+	_stats = Progress.load_stats()
+	if not Liveforge.get_traits().has("runs_completed"):
+		Liveforge.set_trait("runs_completed", int(_stats["runs_completed"]))
+
+
+# --- Pause ------------------------------------------------------------------------------------------------
+
+func _playing() -> bool:
+	if _screen != null or _pause != null:
+		return false
+	return (room != null and room.state == Room.State.PLAYING) or (_stage != null and int(_stage.get("state")) == NewRoom.State.PLAYING)
+
+
+func _open_pause() -> void:
+	get_tree().paused = true
+	var p := Pause.new()
+	p.resumed.connect(_resume)
+	p.home_pressed.connect(_go_home)
+	_pause = p
+	add_child(p)
+
+
+func _resume() -> void:
+	get_tree().paused = false
+	if _pause:
+		_pause.queue_free()
+		_pause = null
+
+
 # --- Quitting -----------------------------------------------------------------------------------------------
 
 func _notification(what: int) -> void:
@@ -169,8 +357,11 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and not OS.has_feature("web"):
-		_request_quit()
+	if bot_mode or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if (event.keycode == KEY_ESCAPE or event.keycode == KEY_P) and _playing():
+		_open_pause()
+		get_viewport().set_input_as_handled()
 
 
 func _request_quit() -> void:
@@ -202,112 +393,3 @@ func _on_bot_session_over(outcome: String, code: int) -> void:
 	result["exit_code"] = code
 	print("[bot] RESULT " + JSON.stringify(result))
 	get_tree().quit(code)
-
-
-# --- Rooms after room 1 ----------------------------------------------------------------------------------
-
-## The next room this run: the first room in Flagsmith's current `room_order` not yet played, if
-## `new_rooms` is on for this player. "" ends the run.
-func _next_room_id() -> String:
-	if not Liveforge.is_enabled("new_rooms", false):
-		return ""
-	for id in Rooms.sequence(Liveforge.get_json("room_order", Rooms.DEFAULT_ORDER)):
-		if not _played.has(id):
-			return id
-	return ""
-
-
-func _advance() -> void:
-	var id := _next_room_id()
-	if id.is_empty():
-		_finish_run()
-		return
-	if room:
-		room.queue_free()
-		room = null
-	_clear_stage()
-	var number := _run.size() + 1
-	var card := RoomCard.new()
-	card.number = number
-	card.title = Rooms.title(id)
-	card.hint = Rooms.hint(id)
-	card.served = _served_note(id)
-	var go := func() -> void:
-		card.queue_free()
-		_start_new_room(id, number)
-	card.done.connect(go, CONNECT_ONE_SHOT)
-	_screen = card
-	add_child(card)
-
-
-## What Flagsmith decided for this room, shown on the room card.
-func _served_note(id: String) -> String:
-	var layout: Dictionary = Rooms.layout_for(id, Liveforge.get_json("room_layouts", {}))
-	return "Served by Flagsmith  ·  layout: %s  ·  difficulty: %s  ·  potions: %s" % [
-		"from room_layouts" if layout["source"] == "flagsmith" else "built-in",
-		Rooms.difficulty_of(Liveforge.get_value("difficulty", "normal")),
-		"on" if Liveforge.is_enabled("heart_pickups", true) else "off"]
-
-
-func _start_new_room(id: String, number: int) -> void:
-	_screen = null
-	var r := NewRoom.new()
-	r.room_id = id
-	r.room_number = number
-	r.completed.connect(func(seconds: float, deaths: int, crystals: int) -> void:
-		_on_new_room_completed(id, number, r.title, r.difficulty, seconds, deaths, crystals))
-	r.player_died.connect(func(_d: int) -> void: Liveforge.track("death", number))
-	_stage = r
-	add_child(r)
-
-
-func _on_new_room_completed(id: String, number: int, title: String, difficulty: String, seconds: float, deaths: int, crystals: int) -> void:
-	_played.append(id)
-	_run.append({"number": number, "title": title, "seconds": seconds, "deaths": deaths, "crystals": crystals, "difficulty": difficulty})
-	Liveforge.track("room_complete", number)
-	await get_tree().create_timer(0.9).timeout
-	_advance()
-
-
-func _finish_run() -> void:
-	_clear_stage()
-	var full_run := _run.size() > 1
-	var difficulty := "normal"
-	if full_run:
-		var total := 0.0
-		for r: Variant in _run:
-			total += float((r as Dictionary)["seconds"])
-			if str((r as Dictionary).get("difficulty", "")) == "hard":
-				difficulty = "hard"
-		Liveforge.track("run_complete", snappedf(total, 0.01))
-		_runs_completed += 1
-		_save_progress()
-		if Liveforge.preview_persona().is_empty():
-			Liveforge.set_trait("runs_completed", _runs_completed)
-	Liveforge.flush()
-	var res := Results.new()
-	var first: Dictionary = _run[0] if not _run.is_empty() else {"seconds": _room_seconds, "deaths": _deaths}
-	res.seconds = float(first["seconds"])
-	res.deaths = int(first["deaths"])
-	res.rooms = _run.duplicate()
-	res.difficulty = difficulty
-	res.again_requested.connect(_start_room, CONNECT_ONE_SHOT)
-	_screen = res
-	add_child(res)
-
-
-## `runs_completed` is kept on this device and sent as a trait, so Flagsmith's `veterans` segment can
-## target returning players. A value given on the command line or by a preview persona is kept.
-func _load_progress() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		_runs_completed = int(cfg.get_value("player", "runs_completed", 0))
-	if not Liveforge.get_traits().has("runs_completed"):
-		Liveforge.set_trait("runs_completed", _runs_completed)
-
-
-func _save_progress() -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
-	cfg.set_value("player", "runs_completed", _runs_completed)
-	cfg.save(SAVE_PATH)

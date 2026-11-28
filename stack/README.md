@@ -60,6 +60,8 @@ Seeded flags (in all three environments):
 | `room_tuning` | standard | enabled, JSON enemy speeds, fire interval and burst size per room, applied live |
 | `difficulty` | standard | enabled, `"normal"`; `"hard"` for the `veterans` segment |
 | `heart_pickups` | standard | enabled |
+| `splash_texts` | standard | enabled, `[]`. JSON list of home-screen splash lines (built-in lines when empty; teaching lines are dropped) |
+| `story_enabled` | standard | enabled. Story slides between rooms |
 
 Seeded segments (project-wide), each with an override in every environment:
 

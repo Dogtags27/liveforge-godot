@@ -23,12 +23,31 @@ const SOUNDS := {
 	"heal": [["square", 523.0, 523.0, 0.06, 0.2], ["square", 784.0, 784.0, 0.1, 0.2]],
 	"patch": [["tri", 1046.0, 1046.0, 0.08, 0.22], ["tri", 1568.0, 1568.0, 0.14, 0.18]],
 	"ui": [["square", 880.0, 880.0, 0.035, 0.14]],
+	"hover": [["tri", 1200.0, 1200.0, 0.025, 0.1]],
 	"room": [["tri", 392.0, 392.0, 0.09, 0.3], ["tri", 523.0, 523.0, 0.09, 0.3], ["tri", 784.0, 784.0, 0.16, 0.28]],
+	"star": [["square", 988.0, 988.0, 0.06, 0.18], ["tri", 1976.0, 1976.0, 0.16, 0.22]],
+	"star_miss": [["tri", 330.0, 262.0, 0.12, 0.16]],
+	"talk": [["square", 520.0, 560.0, 0.03, 0.08]],
+	"whoosh": [["noise", 1800.0, 400.0, 0.16, 0.18]],
+	"fanfare": [["square", 523.0, 523.0, 0.1, 0.2], ["square", 659.0, 659.0, 0.1, 0.2], ["square", 784.0, 784.0, 0.1, 0.2], ["tri", 1046.0, 1046.0, 0.35, 0.26]],
 }
 
 static var _instance: Node = null
+static var _muted := false
 
-var muted := false
+var muted: bool:
+	get:
+		return _muted
+	set(v):
+		_muted = v
+
+
+static func is_muted() -> bool:
+	return _muted
+
+
+static func set_muted(on: bool) -> void:
+	_muted = on
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0

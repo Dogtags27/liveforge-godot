@@ -48,6 +48,8 @@ var style_forced := false
 var exposed := false
 var state := State.LOADING
 var deaths := 0
+## Times the player was hurt (read by main.gd for the "No hits" star; nothing here uses it).
+var hits := 0
 ## Seconds from the player's first input (time keeps running through deaths).
 var elapsed := 0.0
 var started := false
@@ -259,6 +261,7 @@ func _check_portal() -> void:
 func _hurt(source: Vector2) -> bool:
 	if not player.take_hit(source):
 		return false
+	hits += 1
 	hud.set_hp(player.hp, player.max_hp)
 	Sfx.play("hurt")
 	_shake = maxf(_shake, 0.6)

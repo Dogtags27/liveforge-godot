@@ -1,15 +1,21 @@
 extends Node
-## Visual QA for the Patch Day results card, without playing room 1. It waits for live flags, then
-## shows the card (with the live-event banner when the player is in the event window). Capture it
-## with movie maker:
-##   godot --path . --write-movie out/frame.png --quit-after 240 res://test/visual/results_preview.tscn \
-##     -- --liveforge-env-key=<Playtest client key> --liveforge-trait=local_day=20785 --liveforge-no-cache
+## Visual QA for Patch Day's overlay screens without playing. Capture with movie maker:
+##   godot --path . --write-movie out/frame.png --quit-after 240 res://test/visual/results_preview.tscn -- <mode>
+## Modes:
+##   --run            the end-of-run results (4 rooms, hard mode)
+##   --clear          the ROOM CLEARED card (2 of 3 stars, new best)
+##   --story=<id>     a story chapter from story.json (intro, hall, gallery, keep, ending)
+##   (none)           a single-room results card
+## Add `-- --liveforge-env-key=<Playtest key> --liveforge-trait=local_day=20785` to see the live event.
 
 const C := preload("res://demo/patch_day/pd_const.gd")
 const Results := preload("res://demo/patch_day/results.gd")
 const InputSetup := preload("res://demo/patch_day/input_setup.gd")
-const RoomCard := preload("res://demo/patch_day/room_card.gd")
+const RoomClear := preload("res://demo/patch_day/room_clear.gd")
+const Story := preload("res://demo/patch_day/story.gd")
 const Rooms := preload("res://demo/patch_day/rooms.gd")
+const Sfx := preload("res://demo/patch_day/sfx.gd")
+const Title := preload("res://demo/patch_day/title.gd")
 
 
 func _ready() -> void:
@@ -17,25 +23,41 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(C.INK)
 	get_window().content_scale_size = C.BASE_SIZE
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	add_child(Sfx.new())
+	if C.has_user_flag("--home") or C.has_user_flag("--home-stats"):
+		var home := Title.new()
+		if C.has_user_flag("--home-stats"):
+			home.stats = {"runs_completed": 3, "rooms_cleared": 14, "deaths": 9, "crystals": 30,
+				"best_run_seconds": 71.4, "best_score": 2150, "stars": {"crypt": 3, "hall": 2, "gallery": 3, "keep": 1}, "story_seen": []}
+		add_child(home)
+		if C.has_user_flag("--home-stats"):
+			home.call("_open_stats")
+		return
+	var chapter := C.user_arg("--story")
+	if not chapter.is_empty():
+		var s := Story.new()
+		s.chapter = chapter
+		add_child(s)
+		return
+	if C.has_user_flag("--clear"):
+		var rc := RoomClear.new()
+		rc.room_title = Rooms.title("gallery")
+		rc.seconds = 24.6
+		rc.rules = Rooms.star_rules(24.6, 2, 30.0)
+		rc.new_best = true
+		add_child(rc)
+		return
 	if not Liveforge.is_ready():
 		await Liveforge.flags_ready
-	if C.has_user_flag("--card"):
-		var card := RoomCard.new()
-		card.number = 3
-		card.title = Rooms.title("gallery")
-		card.hint = Rooms.hint("gallery")
-		card.served = "Served by Flagsmith  ·  layout: built-in  ·  difficulty: hard  ·  potions: on"
-		add_child(card)
-		return
 	var r := Results.new()
-	r.seconds = 8.07
-	r.deaths = 0
+	r.rooms = [{"number": 1, "title": "The Crypt", "seconds": 8.07, "deaths": 0, "crystals": 1, "stars": 3}]
 	if C.has_user_flag("--run"):   # a full run, as main.gd builds it
 		r.rooms = [
-			{"number": 1, "title": "The Crypt", "seconds": 8.07, "deaths": 0, "crystals": 1},
-			{"number": 2, "title": "Bat Lanes", "seconds": 21.4, "deaths": 1, "crystals": 2},
-			{"number": 3, "title": "The Gallery", "seconds": 18.9, "deaths": 0, "crystals": 3},
-			{"number": 4, "title": "Warden's Keep", "seconds": 27.2, "deaths": 2, "crystals": 2},
+			{"number": 1, "title": "The Crypt", "seconds": 8.07, "deaths": 0, "crystals": 1, "stars": 3},
+			{"number": 2, "title": "Bat Lanes", "seconds": 21.4, "deaths": 1, "crystals": 2, "stars": 2},
+			{"number": 3, "title": "The Gallery", "seconds": 18.9, "deaths": 0, "crystals": 3, "stars": 3},
+			{"number": 4, "title": "Warden's Keep", "seconds": 27.2, "deaths": 2, "crystals": 2, "stars": 1},
 		]
 		r.difficulty = "hard"
+		r.best_score = true
 	add_child(r)

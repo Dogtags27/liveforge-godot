@@ -88,6 +88,9 @@ Updated as we build; only verified items are ticked.
 - [x] ***Patch Day*** demo game: 4 rooms, enemies, sound and a results screen ([live-ops in Patch Day](#live-ops-in-patch-day)). Kenney CC0 art; the sound is synthesised in code.
   - **Rooms:** room 1 (the experiment), then *Bat Lanes*, *The Gallery* and *Warden's Keep*.
   - **Enemies:** patrolling bats, a chasing slime, casters that fire telegraphed bolts, and a charging Warden whose wall slams burst into a ring of bolts.
+  - **Home screen:** a living dungeon panorama, a Minecraft-style splash line, Play and your stats.
+  - **Story:** short, skippable slides between rooms, with cartoon voices made with Gradium.
+  - **Stars:** three per room (clear it, beat the par time, take no hits). Timed spikes, a pause menu, and nothing auto-starts.
 - [x] **Variant-blind bot crowd:** headless Godot players with committed behaviour profiles. They never read flags; they only read on-screen text.
 - [x] **Track 1 experiment run:** pre-registered, A/A on the same traffic, guardrails, and the decision rule applied ([analysis](experiments/onboarding/ANALYSIS.md)).
 - [x] **`flagsmith-prove-it` Agent Skill:** rehearsed end to end, then used to start the real experiment.
@@ -130,6 +133,9 @@ Everything below changes from the Flagsmith dashboard while people play, with no
 | Tune enemies while someone is in the room | `room_tuning` JSON, clamped to safe ranges, with an in-game patch note | live: fire interval 2.2 → 1 s reached a running room in about 1 s |
 | Returning players get hard mode | `difficulty`; the `veterans` segment matches trait `runs_completed` ≥ 1, which the game sends after a full run | live: the second run came back "hard" |
 | Heart potions on or off | `heart_pickups` | unit tests |
+| Home-screen splash lines | `splash_texts` JSON. Lines that would teach room 1 (goal or control words) are dropped | unit tests |
+| Story slides on or off | `story_enabled`: a kill switch, and a ready experiment (does the story raise run completion?) | live flow check |
+| Par time for each room's time star | `room_tuning.<room>.par_time`, clamped | unit tests |
 | Weekend event at each player's own midnight; double score | `live_event` (segment on trait `local_day`), using its `crystal_multiplier` | live, on both sides of the boundary |
 | Onboarding A/B test with an A/A check | `onboarding_style`, `aa_check`, Experimentation | [ANALYSIS.md](experiments/onboarding/ANALYSIS.md) |
 
@@ -246,6 +252,8 @@ tools/                     check, smoke, admin probe, results fetch, web export,
 - **Python standard library:** the bootstrap (run inside Docker, so users install nothing but Docker), the bot crowd orchestrator, the results fetch and the analysis, and the skill's state helper.
 - **Docker Compose and Caddy.**
 - **GUT** for tests.
+- **Gradium** text-to-speech for the story voices: `tools/make_voices.py`, which generates the lines once and commits them as WAVs, so the game needs no network for them.
+- **Press Start 2P** font (SIL OFL), in `demo/patch_day/art/fonts/`.
 
 AI coding assistants (Claude Code) were used during development. Every design decision and wire format is documented in [API_NOTES.md](API_NOTES.md), and the team can explain all of it.
 

@@ -23,6 +23,7 @@ const ROOMS := {
 	"hall": {
 		"title": "Bat Lanes",
 		"hint": "Cross the lanes between the bats",
+		"par": 32.0,
 		"layout": [
 			"##b####b####b####b##",
 			"#P.................#",
@@ -31,8 +32,8 @@ const ROOMS := {
 			"####.####.####.#####",
 			"#.................h#",
 			"#####.####.####.####",
-			"#...C....h.....^^..#",
-			"#.^^.######.#####..#",
+			"#...C....h.....xx..#",
+			"#.xx.######.#####..#",
 			"#C........s....+.O.#",
 			"####################",
 		],
@@ -40,10 +41,11 @@ const ROOMS := {
 	"gallery": {
 		"title": "The Gallery",
 		"hint": "Casters fire when they see you: use the pillars",
+		"par": 30.0,
 		"layout": [
 			"##b####b####b####b##",
 			"#t.......C........t#",
-			"#..................#",
+			"#.......xxx........#",
 			"#..##....##....##..#",
 			"#..##....##....##..#",
 			"#P.......s.......O.#",
@@ -57,9 +59,10 @@ const ROOMS := {
 	"keep": {
 		"title": "Warden's Keep",
 		"hint": "Make the Warden slam into a wall, then dodge the ring",
+		"par": 34.0,
 		"layout": [
 			"##b####b####b####b##",
-			"#C......^..^......C#",
+			"#C......x..x......C#",
 			"#..................#",
 			"#...#..........#...#",
 			"#..................#",
@@ -67,7 +70,7 @@ const ROOMS := {
 			"#..................#",
 			"#...#..........#...#",
 			"#.s..............s.#",
-			"#+......^..^......+#",
+			"#+......x..x......+#",
 			"####################",
 		],
 	},
@@ -193,6 +196,40 @@ static func tuning_for(id: String, remote: Variant, difficulty: String) -> Dicti
 		out[key] = clampf(v, float(spec["min"]), float(spec["max"]))
 	out["burst_count"] = roundf(out["burst_count"])
 	return out
+
+
+## Room 1 (the onboarding room) for stars and the home screen; it is not in ROOMS (not a remote room).
+const ROOM_1_ID := "crypt"
+const ROOM_1_TITLE := "The Crypt"
+const ROOM_1_PAR := 15.0
+const PAR_MIN := 5.0
+const PAR_MAX := 300.0
+
+
+## The par time (seconds) for a room's time star: built-in, or `room_tuning[id].par_time`, clamped.
+static func par_for(id: String, remote: Variant) -> float:
+	var par := ROOM_1_PAR if id == ROOM_1_ID else float(ROOMS.get(id, {}).get("par", 30.0))
+	var mine: Variant = remote.get(id, {}) if remote is Dictionary else {}
+	if mine is Dictionary and (mine.get("par_time") is float or mine.get("par_time") is int):
+		par = float(mine["par_time"])
+	return clampf(par, PAR_MIN, PAR_MAX)
+
+
+## The three stars of a room, in order: cleared it, beat the par time, took no hits.
+static func star_rules(seconds: float, hits: int, par: float) -> Array:
+	return [
+		{"label": "Cleared", "earned": true},
+		{"label": "Under %d:%02d" % [int(par) / 60, int(par) % 60], "earned": seconds <= par},
+		{"label": "No hits", "earned": hits == 0},
+	]
+
+
+static func stars_of(rules: Array) -> int:
+	var n := 0
+	for r: Variant in rules:
+		if (r as Dictionary).get("earned", false):
+			n += 1
+	return n
 
 
 ## "hard" or "normal" (anything unknown is normal).

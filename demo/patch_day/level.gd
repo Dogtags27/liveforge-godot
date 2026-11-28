@@ -3,12 +3,16 @@ extends Node2D
 ## Room 1 uses LAYOUT; later rooms pass their own (rooms.gd, possibly served by Flagsmith).
 ## Legend: # wall · b wall with banner · . floor · ^ spikes · P player · B boss · C crystal · O portal
 ##         s slime (chaser) · h / v bat patrolling horizontally / vertically · t caster (shoots)
-##         W warden (charging boss that bursts bolts) · + heart potion
+##         W warden (charging boss that bursts bolts) · + heart potion · x timed spikes (up, then down)
 
 const C := preload("res://demo/patch_day/pd_const.gd")
 ## Characters a layout may use; markers sit on floor.
-const LEGEND := "#b.^PBCOshvtW+"
+const LEGEND := "#b.^PBCOshvtW+x"
 const ENEMY_MARKERS := "shvtW"
+## Timed spikes: up for half the period, down for the other half; neighbours alternate. They rattle
+## for WARN_SEC before rising, so a careful player can always read them.
+const SPIKE_PERIOD := 2.4
+const SPIKE_WARN_SEC := 0.35
 
 const LAYOUT := [
 	"##b####b####b####b##",
@@ -35,6 +39,10 @@ var enemies: Array[Dictionary] = []
 var hearts: Array[Vector2] = []
 var walls: Array[Rect2] = []
 var hazards: Array[Rect2] = []
+## Timed spikes and their phase offsets (seconds).
+var timed: Array[Rect2] = []
+var timed_phase: Array[float] = []
+var clock := 0.0
 var astar := AStarGrid2D.new()
 var _wall := {}
 var _banner := {}
@@ -57,6 +65,9 @@ func _init(layout: Array = LAYOUT) -> void:
 						_banner[cell] = true
 				"^":
 					hazards.append(cell_rect(cell))
+				"x":
+					timed.append(cell_rect(cell))
+					timed_phase.append(SPIKE_PERIOD * 0.5 if (x + y) % 2 else 0.0)
 				"P":
 					spawn = cell_center(cell)
 				"B":
@@ -80,6 +91,7 @@ func _init(layout: Array = LAYOUT) -> void:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	set_process(not timed.is_empty())
 	var body := StaticBody2D.new()
 	body.name = "Walls"
 	body.collision_layer = 1
@@ -94,7 +106,28 @@ func _ready() -> void:
 	add_child(body)
 
 
+func _process(delta: float) -> void:
+	clock += delta
+	queue_redraw()
+
+
 # --- Queries ----------------------------------------------------------------------------------------
+
+## 0 = down, 1 = rattling (about to rise), 2 = up (hurts).
+func spike_state(i: int) -> int:
+	var p := fposmod(clock + timed_phase[i], SPIKE_PERIOD)
+	if p < SPIKE_PERIOD * 0.5:
+		return 2
+	return 1 if p > SPIKE_PERIOD - SPIKE_WARN_SEC else 0
+
+
+## The centre of a raised timed spike under `p`, or null.
+func raised_spike_at(p: Vector2) -> Variant:
+	for i in timed.size():
+		if spike_state(i) == 2 and timed[i].grow(-6.0).has_point(p):
+			return timed[i].get_center()
+	return null
+
 
 func is_wall(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.y < 0 or cell.x >= C.COLS or cell.y >= C.ROWS:
@@ -183,6 +216,8 @@ func _draw() -> void:
 				draw_rect(Rect2(r.position, Vector2(4, C.CELL)), Color(C.INK, 0.14))
 	for h in hazards:
 		draw_texture_rect_region(tex, h, C.tile_region(C.T_SPIKES))
+	for i in timed.size():
+		_draw_timed(timed[i], spike_state(i))
 	# Walls: a brick face where the wall meets floor to the south, otherwise the wall top with a stone rim.
 	for y in C.ROWS:
 		for x in C.COLS:
@@ -224,3 +259,17 @@ func _top_edges(cell: Vector2i, r: Rect2) -> void:
 func _rim(r: Rect2) -> void:
 	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 2), C.INK)
 	draw_rect(Rect2(r.position.x, r.position.y + 2, r.size.x, r.size.y - 2), C.STONE_LIGHT)
+
+
+## A timed spike: holes when down, little shaking tips when about to rise, the spike tile when up.
+func _draw_timed(r: Rect2, state: int) -> void:
+	if state == 2:
+		draw_texture_rect_region(C.TILES, r, C.tile_region(C.T_SPIKES))
+		return
+	var shake := sin(clock * 60.0) * 1.0 if state == 1 else 0.0
+	for hx in 2:
+		for hy in 2:
+			var c := r.position + Vector2(9 + hx * 14, 9 + hy * 14)
+			draw_rect(Rect2(c - Vector2(3, 2), Vector2(6, 4)), Color(C.INK, 0.55))
+			if state == 1:
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-2 + shake, 0), c + Vector2(shake, -5), c + Vector2(2 + shake, 0)]), C.STONE_LIGHT)

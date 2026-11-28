@@ -31,6 +31,15 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 
 ## Log
 
+### Fri Nov 27 (evening IST)
+- **Game UX pass:**
+  - **Home screen:** a living dungeon panorama, a 3D pixel logo, a Minecraft-style splash line (live via `splash_texts`, filtered so it can't teach room 1), Play / Stats / Sound / Quit, and stats for returning players.
+  - **Story slides:** before each room, shown once per device and skippable. They have portraits and typewriter text, and five cartoon voices made with Gradium.
+  - **Between rooms:** a ROOM CLEARED card with three stars and a NEXT button; nothing auto-starts.
+  - **End:** a DUNGEON FIXED card with room medallions.
+  - **Also:** a pause menu (Esc / P), timed spikes, par times (`room_tuning.par_time`), and the `story_enabled` flag.
+  - **Checked:** every screen rendered and reviewed. The full flow passes headless as a new player (every story, every NEXT) and as a returning veteran (stories skipped, hard mode).
+
 ### Fri Nov 27 (afternoon IST)
 - **Patch Day grew to 4 rooms** after room 1, which is unchanged:
   - *Bat Lanes*: patrol timing;
