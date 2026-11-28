@@ -21,7 +21,7 @@ const SNAPSHOT_PATH := "res://.godot/liveforge_flags_snapshot.json"
 ## Starter personas written on first use (teams edit res://liveforge/personas.json).
 const DEFAULT_PERSONAS := [
 	{"name": "New mobile player", "identity": "persona-new-mobile", "traits": {"platform": "Android", "playtime_min": 0, "cohort": "preview"}},
-	{"name": "Veteran PC player", "identity": "persona-veteran-pc", "traits": {"platform": "Windows", "playtime_min": 900, "cohort": "preview"}},
+	{"name": "Veteran PC player", "identity": "persona-veteran-pc", "traits": {"platform": "Windows", "playtime_min": 900, "runs_completed": 3, "cohort": "preview"}},
 ]
 ## Experiment statuses that make Liveforge treat the feature as locked.
 const LOCKING_STATUSES := ["created", "running", "paused"]

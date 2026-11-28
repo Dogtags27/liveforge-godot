@@ -25,6 +25,27 @@ func test_build_config_bakes_web_url_and_client_key() -> void:
 	assert_eq(Guard.build_config(web, "", "", ""), {}, "nothing set → nothing baked")
 
 
+func test_scans_scripts_for_the_secret() -> void:
+	var root := "user://lf_guard_scan"
+	DirAccess.make_dir_recursive_absolute(root + "/nested")
+	DirAccess.make_dir_recursive_absolute(root + "/ignored")
+	DirAccess.make_dir_recursive_absolute(root + "/.hidden")
+	var secret := "ser." + "Q".repeat(20)
+	var write := func(path: String, text: String) -> void:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	write.call(root + "/clean.gd", "extends Node\n")
+	write.call(root + "/nested/leak.gd", "const KEY := \"%s\"\n" % secret)
+	write.call(root + "/nested/notes.txt", secret)
+	write.call(root + "/ignored/.gdignore", "")
+	write.call(root + "/ignored/leak.gd", secret)
+	write.call(root + "/.hidden/leak.gd", secret)
+	assert_eq(Guard.scripts_with_secret(root, secret), PackedStringArray([root + "/nested/leak.gd"]),
+			"only .gd files, skipping .gdignore'd and hidden folders")
+	assert_eq(Guard.scripts_with_secret(root, ""), PackedStringArray(), "no key configured → nothing flagged")
+
+
 func test_build_config_never_bakes_the_admin_key() -> void:
 	var web := PackedStringArray(["web"])
 	assert_false(Guard.build_config(web, "", "ser.ADMIN", "ser.ADMIN").has("environment_key"))

@@ -7,7 +7,7 @@
 	{
 		"name": "Veteran PC player",
 		"identity": "persona-veteran-pc",
-		"traits": {"platform": "Windows", "playtime_min": 900, "sessions": 40, "cohort": "preview"}
+		"traits": {"platform": "Windows", "playtime_min": 900, "sessions": 40, "runs_completed": 3, "cohort": "preview"}
 	},
 	{
 		"name": "Live event: player where it's already Sat Nov 28",

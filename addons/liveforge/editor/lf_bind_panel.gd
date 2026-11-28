@@ -22,11 +22,19 @@ var _expanded := true
 
 
 ## Exported script properties Liveforge can bind (bool/int/float/String/Color/Vector2).
+## In the editor a non-@tool script runs as a placeholder whose exported properties lack
+## PROPERTY_USAGE_SCRIPT_VARIABLE, so membership is also checked against the script's own property list.
 static func bindable_properties(node: Node) -> Array:
 	var out := []
+	var declared := {}
+	var script := node.get_script() as Script
+	if script:
+		for sp: Dictionary in script.get_script_property_list():
+			declared[sp["name"]] = true
 	for p: Dictionary in node.get_property_list():
 		var usage: int = p["usage"]
-		if usage & PROPERTY_USAGE_SCRIPT_VARIABLE and usage & PROPERTY_USAGE_EDITOR and int(p["type"]) in SUPPORTED:
+		var from_script: bool = usage & PROPERTY_USAGE_SCRIPT_VARIABLE or declared.has(p["name"])
+		if from_script and usage & PROPERTY_USAGE_EDITOR and int(p["type"]) in SUPPORTED:
 			out.append(p)
 	return out
 
