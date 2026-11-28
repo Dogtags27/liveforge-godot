@@ -197,6 +197,15 @@ static func coerce(raw: Variant, default: Variant) -> Array:
 	return [false, default]
 
 
+## After a successful identities POST: removes from `dirty` the traits that request carried (`sent`),
+## unless the game changed one again while the request was in flight. Traits set mid-flight stay
+## dirty so the next request sends them; clearing everything here would silently drop them.
+static func settle_traits(dirty: Dictionary, sent: Dictionary) -> void:
+	for k: Variant in sent:
+		if dirty.has(k) and typeof(dirty[k]) == typeof(sent[k]) and dirty[k] == sent[k]:
+			dirty.erase(k)
+
+
 ## Trait values must be bool, int, float or string on the wire.
 static func wire_trait(v: Variant) -> Variant:
 	if v is bool or v is int or v is float or v is String:

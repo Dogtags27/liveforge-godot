@@ -43,6 +43,8 @@ var environment_key := ""
 var _identity := ""
 var _traits := {}
 var _dirty_traits := {}
+## The traits carried by the request in flight: only these may be marked sent when it succeeds.
+var _sending_traits := {}
 var _flags := {}
 var _raw_flags: Array = []
 var _memo := {}
@@ -280,6 +282,7 @@ func refresh() -> void:
 	_fetching = true
 	var headers := U.headers(environment_key)
 	var err: int
+	_sending_traits = {}
 	if not _preview_label.is_empty():
 		# Previews use a transient identity: Flagsmith evaluates the traits but stores nothing.
 		var preview := {"identifier": _identity, "transient": true, "traits": U.traits_payload(_traits)}
@@ -287,10 +290,12 @@ func refresh() -> void:
 	elif _dirty_traits.is_empty():
 		err = _http.request(api_url + "identities/?identifier=" + _identity.uri_encode(), headers, HTTPClient.METHOD_GET)
 	else:
-		var body := {"identifier": _identity, "transient": false, "traits": U.traits_payload(_dirty_traits)}
+		_sending_traits = _dirty_traits.duplicate()
+		var body := {"identifier": _identity, "transient": false, "traits": U.traits_payload(_sending_traits)}
 		err = _http.request(api_url + "identities/", headers, HTTPClient.METHOD_POST, JSON.stringify(body))
 	if err != OK:
 		_fetching = false
+		_sending_traits = {}
 		_on_sync_error("request failed to start (%s)" % error_string(err))
 
 
@@ -327,7 +332,12 @@ func _apply_flags(raw: Array) -> void:
 	var changed := U.diff_flags(old_flags, new_flags)
 	_flags = new_flags
 	_raw_flags = raw
-	_dirty_traits.clear()
+	# Only traits this request carried are now stored; any set while it was in flight stay dirty and
+	# go out with the next request (set_trait has already queued it).
+	U.settle_traits(_dirty_traits, _sending_traits)
+	_sending_traits = {}
+	if not _dirty_traits.is_empty() and _preview_label.is_empty():
+		_refetch_queued = true
 	_fresh = true
 	_failures = 0
 	_last_error = ""
