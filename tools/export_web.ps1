@@ -4,7 +4,8 @@
 #   -Environment Development     whose CLIENT key to use, from stack/.liveforge/credentials.json, when
 #                                Project Settings has none. Development hosts the Track 1 experiment.
 # Only the client key is read; client keys are public by design. The admin key is never touched.
-param([string]$ApiUrl = "", [string]$Environment = "Development", [switch]$Debug)
+#   -Out <folder>                where to write (default build\web)
+param([string]$ApiUrl = "", [string]$Environment = "Development", [string]$Out = "", [switch]$Debug)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $ApiUrl) {
@@ -28,7 +29,7 @@ if (-not $godot) {
 }
 if (-not $godot) { Write-Error "Godot not found. Set `$env:GODOT." }
 
-$out = Join-Path $root "build\web"
+$out = if ($Out) { $Out } else { Join-Path $root "build\web" }
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:LIVEFORGE_WEB_API_URL = $ApiUrl

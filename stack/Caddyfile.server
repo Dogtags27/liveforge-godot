@@ -1,0 +1,35 @@
+# Public server (docker-compose.server.yml): two sites, both with automatic Let's Encrypt certificates.
+#   {$LIVEFORGE_API_DOMAIN}   ONLY what game clients call: identities, flags, experiment events, health.
+#                             The dashboard and the Admin API are not reachable from the internet; use an
+#                             SSH tunnel to the server's 127.0.0.1:8000 for those.
+#   {$LIVEFORGE_PLAY_DOMAIN}  the exported web build (static files, compressed on the fly).
+{
+	{$LIVEFORGE_EMAIL_DIRECTIVE}
+}
+
+{$LIVEFORGE_API_DOMAIN} {
+	encode zstd gzip
+	@sdk {
+		path /api/v1/identities/ /api/v1/identities/* /api/v1/flags/ /api/v1/flags/* /api/v1/events /api/v1/events/ /health
+		method GET POST OPTIONS
+	}
+	handle @sdk {
+		reverse_proxy flagsmith:8000 {
+			header_up Host localhost
+			header_up -Authorization
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
+
+{$LIVEFORGE_PLAY_DOMAIN} {
+	encode zstd gzip
+	root * /srv/play
+	# The page and the service worker must revalidate so players get new builds; the rest can cache.
+	@fresh path / /index.html /index.service.worker.js /index.manifest.json
+	header @fresh Cache-Control "no-cache"
+	header -Server
+	file_server
+}

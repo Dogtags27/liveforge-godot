@@ -140,6 +140,25 @@ To give it a public HTTPS URL without an account or a server, run
 long as your machine and the tunnel run. Stop it with `tools/public_edge.ps1 -Stop`. For a durable
 setup, use a public deployment (below).
 
+## Server deployment (what runs Patch Day's public build)
+
+`docker-compose.server.yml` + `Caddyfile.server` on a small VM (e.g. EC2 t3.medium, Ubuntu 24.04, ports 22/80/443):
+
+- **`LIVEFORGE_DOMAIN`** (the API) serves only what games call: identities, flags, events and health. The dashboard and the Admin API are not reachable from the internet.
+- **`LIVEFORGE_PLAY_DOMAIN`** serves the exported web build from `../play`, compressed.
+- **The dashboard** stays on the server's `127.0.0.1:8000`. Reach it with `ssh -i key.pem -N -L 8000:127.0.0.1:8000 ubuntu@<server>`, then open `http://127.0.0.1:8000`. The Godot dock and tools use that same address.
+
+```sh
+# on the server, in ~/liveforge/stack, with a .env holding the two domains, strong POSTGRES_PASSWORD /
+# DJANGO_SECRET_KEY / ADMIN_PASSWORD and PREVENT_SIGNUP=true (chmod 600):
+docker compose -f docker-compose.yml -f docker-compose.server.yml up -d
+```
+
+**Moving an existing stack's data:**
+1. `pg_dump -Fc` the `flagsmith` database.
+2. Restore it with `pg_restore --clean --no-owner` into the new `postgres` service before the first full `up`.
+3. Copy `.liveforge/credentials.json`, so the bootstrap reuses the same admin key.
+
 ## Public deployment (real Let's Encrypt certificate)
 
 1. Point a DNS record (e.g. `flags.example.com`) at the server and open TCP **443**.

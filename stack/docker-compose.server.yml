@@ -1,0 +1,27 @@
+# Public server overlay (e.g. an EC2 instance). Use with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.server.yml up -d
+# Needs in .env (never committed): LIVEFORGE_DOMAIN (the API domain), LIVEFORGE_PLAY_DOMAIN,
+# strong POSTGRES_PASSWORD / DJANGO_SECRET_KEY / ADMIN_PASSWORD, PREVENT_SIGNUP=true.
+# Ports 80 and 443 must be open to the internet (certificates); 22 for SSH. The dashboard stays on the
+# server's 127.0.0.1:8000: reach it with `ssh -L 8000:127.0.0.1:8000 ubuntu@<server>`.
+
+services:
+  caddy:
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    environment:
+      LIVEFORGE_API_DOMAIN: ${LIVEFORGE_DOMAIN:?set LIVEFORGE_DOMAIN in .env}
+      LIVEFORGE_PLAY_DOMAIN: ${LIVEFORGE_PLAY_DOMAIN:?set LIVEFORGE_PLAY_DOMAIN in .env}
+      LIVEFORGE_EMAIL_DIRECTIVE: ${LIVEFORGE_EMAIL_DIRECTIVE:-}
+    ports: !override
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    volumes: !override
+      - ./Caddyfile.server:/etc/caddy/Caddyfile:ro
+      - ${LIVEFORGE_PLAY_DIR:-../play}:/srv/play:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  bootstrap:
+    environment:
+      LIVEFORGE_HTTPS_PORT: '443'
