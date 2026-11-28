@@ -13,6 +13,7 @@ Built for **WeMakeDevs × Flagsmith Toggle Wars**. Entered in Track 3 (Build on 
 
 | | |
 |---|---|
+| 🎬 **Demo video** (2:58) | **https://youtu.be/GPFZjTHMofo** |
 | 🎮 **Play *Patch Day*** (desktop or phone, landscape) | **https://play.maplestreettax.site** |
 | 📊 **Live Ops dashboard**: live players, the A/B test, and controls that change the game while you play | **https://play.maplestreettax.site/live/** (or in the game: Settings → Live Ops dashboard) |
 | 🛠️ **The real Flagsmith dashboard** | **https://dash.maplestreettax.site**: log in as `judge@maplestreettax.site` / `toggle-wars-judge` |

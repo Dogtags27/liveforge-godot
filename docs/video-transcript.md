@@ -1,6 +1,6 @@
 # Demo video transcript
 
-Length 2:57.5. Two narrator voices made with Gradium text-to-speech. The music and sound effects are synthesised; there are no third-party samples.
+Watch it: https://youtu.be/GPFZjTHMofo · Length 2:57.5. Two narrator voices made with Gradium text-to-speech. The music and sound effects are synthesised; there are no third-party samples.
 Every number below matches [ANALYSIS.md](../experiments/onboarding/ANALYSIS.md), `results.json` and [TRACK4_SKILL.md](TRACK4_SKILL.md).
 
 **On screen:**
