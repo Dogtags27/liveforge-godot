@@ -4,6 +4,9 @@ extends CanvasLayer
 ##  - guided (control): a modal "How to play" panel before play, dismissed with Confirm/Enter/click.
 ##  - learn_by_doing: no panel; the same information as short prompts at the moment each is needed.
 ## `modal_open`, `modal_text` and `visible_prompts()` report exactly what is on screen (bot observation).
+## On phones (`touch`, set by main.gd when the on-screen controls are on) both styles name the touch
+## controls instead of keys: the same information in the same places, for both arms. Bots and
+## keyboard players always get the original wording.
 
 signal dismissed
 
@@ -20,6 +23,15 @@ const P_MOVE := "WASD / stick to move"
 const P_DASH := "SPACE to dash"
 const P_CRYSTAL := "Grab the crystal"
 const P_PORTAL := "Portal open — go!"
+
+## Touch wording (same information as LINE_MOVE / LINE_DASH / BUTTON_TEXT / P_MOVE / P_DASH).
+const LINE_MOVE_TOUCH := "Move with the stick on the left of the screen."
+const LINE_DASH_TOUCH := "Tap DASH to dash through danger."
+const BUTTON_TEXT_TOUCH := "Start  [tap]"
+const P_MOVE_TOUCH := "Drag the left side to move"
+const P_DASH_TOUCH := "Tap DASH to dash"
+
+static var touch := false
 
 const BOSS_NEAR_PX := 120.0
 const CRYSTAL_NEAR_PX := 110.0
@@ -44,12 +56,15 @@ func _init() -> void:
 # --- Guided (control) ---------------------------------------------------------------------------------
 
 func show_guided(dash_on: bool) -> void:
-	var lines: Array[String] = [LINE_MOVE]
+	var move_line := LINE_MOVE_TOUCH if touch else LINE_MOVE
+	var dash_line := LINE_DASH_TOUCH if touch else LINE_DASH
+	var button_text := BUTTON_TEXT_TOUCH if touch else BUTTON_TEXT
+	var lines: Array[String] = [move_line]
 	if dash_on:
-		lines.append(LINE_DASH)
+		lines.append(dash_line)
 	lines.append(LINE_GOAL)
 	lines.append(LINE_AVOID)
-	modal_text = "\n".join(PackedStringArray([TITLE] + lines + [BUTTON_TEXT]))
+	modal_text = "\n".join(PackedStringArray([TITLE] + lines + [button_text]))
 
 	_modal = Control.new()
 	_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -67,16 +82,21 @@ func show_guided(dash_on: bool) -> void:
 	sb.shadow_size = 6
 	sb.shadow_offset = Vector2(0, 3)
 	panel.add_theme_stylebox_override("panel", sb)
+	if touch:
+		# "Start [tap]": on a phone, a tap anywhere on the panel starts too.
+		panel.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed:
+				_dismiss())
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 7)
 	var title := C.label(TITLE, 18, C.GOLD, 4)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var icons := {LINE_MOVE: "move", LINE_DASH: "dash", LINE_GOAL: "goal", LINE_AVOID: "boss"}
+	var icons := {move_line: "move", dash_line: "dash", LINE_GOAL: "goal", LINE_AVOID: "boss"}
 	for line in lines:
 		col.add_child(_row(icons[line], line))
 	var button := Button.new()
-	button.text = BUTTON_TEXT
+	button.text = button_text
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 13)
 	for state in ["normal", "hover", "pressed", "focus"]:
@@ -122,7 +142,7 @@ func _draw_icon(ic: Control, kind: String) -> void:
 	match kind:
 		"move":
 			ic.draw_texture_rect_region(tex, Rect2(5, -3, 24, 24), C.tile_region(C.T_PLAYER))
-			ic.draw_string(ThemeDB.fallback_font, Vector2(1, 25), "WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C.SAND_LIGHT)
+			ic.draw_string(ThemeDB.fallback_font, Vector2(1, 25), "STICK" if touch else "WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C.SAND_LIGHT)
 		"dash":
 			for i in 3:
 				ic.draw_texture_rect_region(tex, Rect2(2 + i * 6, 1, 22, 22), C.tile_region(C.T_PLAYER), Color(C.CYAN, 0.3 + i * 0.35) if i < 2 else Color.WHITE)
@@ -152,7 +172,7 @@ func _dismiss() -> void:
 # --- Learn by doing -------------------------------------------------------------------------------------
 
 func start_learn_by_doing() -> void:
-	_show_prompt("move", P_MOVE, null, -1.0)
+	_show_prompt("move", P_MOVE_TOUCH if touch else P_MOVE, null, -1.0)
 
 
 ## Called every frame by the room while playing. ctx: moved, boss_dist, crystal_dist, idle,
@@ -161,7 +181,7 @@ func tick_learn_by_doing(ctx: Dictionary) -> void:
 	if _prompts.has("move") and float(ctx["moved"]) >= 24.0:
 		_hide_prompt("move")
 	if bool(ctx["dash_on"]) and not _shown.has("dash") and float(ctx["boss_dist"]) < BOSS_NEAR_PX:
-		_show_prompt("dash", P_DASH, null, 3.5)
+		_show_prompt("dash", P_DASH_TOUCH if touch else P_DASH, null, 3.5)
 	if not bool(ctx["has_key"]) and not _shown.has("crystal") \
 			and (float(ctx["crystal_dist"]) < CRYSTAL_NEAR_PX or float(ctx["idle"]) >= IDLE_HINT_SEC):
 		_show_prompt("crystal", P_CRYSTAL, ctx["crystal_screen"], 5.0)

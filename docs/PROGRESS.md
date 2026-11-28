@@ -31,6 +31,18 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 
 ## Log
 
+### Fri Nov 27 (late evening IST)
+- **Phones (web, landscape):**
+  - **Controls:** a floating stick plus DASH (multi-touch), and a pause button.
+  - **Pause:** RESUME with a 3-2-1 countdown, RESTART ROOM, Sound, Full screen and Home. It auto-pauses on focus loss or when the phone turns upright, with a "turn your phone sideways" screen.
+  - **Full screen:** the offer locks landscape and keeps the screen awake. iPhone gets an Add to Home Screen tip.
+  - **Installable web app:** full screen, landscape, with the game's icon and name and a branded loader. Haptics on Android.
+  - **Room 1 on touch:** touch wording in both onboarding styles (keyboard text unchanged, tested).
+- **Checked:**
+  - `test/visual/touch_check.tscn` sends real touch events through the game: tap starts, the stick moves, DASH dashes, pause pauses, 3-2-1 resumes, restart works. All pass.
+  - The web export boots in headless Edge at 844×390 (iPhone landscape) with no page errors.
+  - The manifest says fullscreen + landscape.
+
 ### Fri Nov 27 (evening IST)
 - **Game UX pass:**
   - **Home screen:** a living dungeon panorama, a 3D pixel logo, a Minecraft-style splash line (live via `splash_texts`, filtered so it can't teach room 1), Play / Stats / Sound / Quit, and stats for returning players.

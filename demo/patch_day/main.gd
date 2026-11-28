@@ -4,7 +4,10 @@ extends Node
 ## Flow:
 ##   home screen → story "intro" (first time only) → room 1 → ROOM CLEARED (press NEXT)
 ##     → story for the next room (first time) → room → … → story "ending" → results → home
-## Esc / P pauses any room. Nothing starts without a button press.
+## Esc / P / the on-screen button pauses any room (also automatic when the app loses focus or a
+## phone turns upright); Resume counts down 3-2-1. Nothing starts without a button press.
+## Phones and tablets get on-screen controls (touch_controls.gd) and a full-screen offer
+## (mobile_shell.gd); room 1 then names the touch controls in both onboarding styles.
 ##
 ## Experiment events (exact names from experiments/onboarding/PREREGISTRATION.md):
 ##   room_1_complete         when the player exits room 1 alive (first clear of the session only)
@@ -37,6 +40,11 @@ const Story := preload("res://demo/patch_day/story.gd")
 const Pause := preload("res://demo/patch_day/pause.gd")
 const Progress := preload("res://demo/patch_day/progress.gd")
 const Sfx := preload("res://demo/patch_day/sfx.gd")
+const Web := preload("res://demo/patch_day/web.gd")
+const TouchControls := preload("res://demo/patch_day/touch_controls.gd")
+const Countdown := preload("res://demo/patch_day/countdown.gd")
+const MobileShell := preload("res://demo/patch_day/mobile_shell.gd")
+const Onboarding := preload("res://demo/patch_day/onboarding.gd")
 
 var bot_mode := false
 var room: Room
@@ -53,6 +61,12 @@ var _run: Array = []
 var _played: Array[String] = []
 var _stage: Node
 var _pause: Node
+var _countdown: Node
+var _touch: TouchControls
+var _shell: MobileShell
+## The later room being played (for RESTART ROOM).
+var _current_id := ""
+var _current_number := 0
 var _stats: Dictionary = {}
 
 
@@ -71,6 +85,17 @@ func _ready() -> void:
 		_start_room()
 	else:
 		add_child(Sfx.new())
+		_shell = MobileShell.new()
+		_shell.portrait_changed.connect(func(upright: bool) -> void:
+			if upright and _playing():
+				_open_pause())
+		add_child(_shell)
+		_touch = TouchControls.new()
+		_touch.visible = false
+		_touch.pause_pressed.connect(func() -> void:
+			if _playing():
+				_open_pause())
+		add_child(_touch)
 		_tag_cohort()
 		_load_progress()
 		_show_title()
@@ -110,9 +135,12 @@ func _show_title() -> void:
 	t.quit_requested.connect(_request_quit)
 	_screen = t
 	add_child(t)
+	if _shell:
+		_shell.offer_fullscreen()
 
 
 func _begin_run() -> void:
+	Web.keep_awake()   # PLAY is a tap, which browsers require for this
 	_clear_screen()
 	_play_story("intro", _start_room)
 
@@ -139,6 +167,7 @@ func _start_room() -> void:
 	_clear_all()
 	_run.clear()
 	_played.clear()
+	Onboarding.touch = not bot_mode and Web.touch_mode()
 	room = RoomScene.instantiate()
 	room.practice = _completed
 	room.completed.connect(_on_room_completed)
@@ -259,6 +288,8 @@ func _advance() -> void:
 
 func _start_new_room(id: String, number: int) -> void:
 	_resume()
+	_current_id = id
+	_current_number = number
 	if room:
 		room.queue_free()
 		room = null
@@ -328,15 +359,18 @@ func _load_progress() -> void:
 # --- Pause ------------------------------------------------------------------------------------------------
 
 func _playing() -> bool:
-	if _screen != null or _pause != null:
+	if _screen != null or _pause != null or _countdown != null:
 		return false
 	return (room != null and room.state == Room.State.PLAYING) or (_stage != null and int(_stage.get("state")) == NewRoom.State.PLAYING)
 
 
 func _open_pause() -> void:
 	get_tree().paused = true
+	if _touch:
+		_touch.visible = false   # main's _process is paused too, so hide them here
 	var p := Pause.new()
-	p.resumed.connect(_resume)
+	p.resumed.connect(_resume_with_countdown)
+	p.restart_pressed.connect(_restart_room)
 	p.home_pressed.connect(_go_home)
 	_pause = p
 	add_child(p)
@@ -347,6 +381,47 @@ func _resume() -> void:
 	if _pause:
 		_pause.queue_free()
 		_pause = null
+	if _countdown:
+		_countdown.queue_free()
+		_countdown = null
+
+
+## RESUME: close the menu, count 3-2-1 over the frozen room, then let it run.
+func _resume_with_countdown() -> void:
+	if _pause:
+		_pause.queue_free()
+		_pause = null
+	if _shell and _shell.portrait:
+		_open_pause()   # still upright: stay paused
+		return
+	var c := Countdown.new()
+	c.finished.connect(_resume, CONNECT_ONE_SHOT)
+	_countdown = c
+	add_child(c)
+
+
+## RESTART ROOM: the room starts over (room 1 shows its onboarding again; it was already exposed).
+func _restart_room() -> void:
+	_resume()
+	if room != null:
+		_start_room()
+	elif _stage != null and not _current_id.is_empty():
+		_start_new_room(_current_id, _current_number)
+
+
+## The on-screen controls show only while a room is being played.
+func _process(_delta: float) -> void:
+	if _touch == null:
+		return
+	var active := _screen == null and _pause == null and (room != null or _stage != null)
+	_touch.visible = active
+	_touch.touch = Web.touch_mode()
+	_touch.player = room.player if room != null else (_stage.get("player") if _stage != null else null)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and not Web.touch_seen and not bot_mode:
+		Web.touch_seen = true
 
 
 # --- Quitting -----------------------------------------------------------------------------------------------
@@ -354,6 +429,8 @@ func _resume() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_request_quit()
+	elif (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and not bot_mode and _playing():
+		_open_pause()   # a call, a tab switch, the home button: never lose a run to it
 
 
 func _unhandled_input(event: InputEvent) -> void:

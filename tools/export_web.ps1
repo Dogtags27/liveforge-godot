@@ -42,6 +42,23 @@ try {
     Remove-Item Env:LIVEFORGE_ENVIRONMENT_KEY -ErrorAction SilentlyContinue
 }
 if ($code -ne 0 -or -not (Test-Path (Join-Path $out "index.html"))) { Write-Error "Web export failed (exit $code)" }
+
+# Name and icons for players: the installed web app, the tab title and the iPhone home-screen icon say
+# "Patch Day" with the game's icon (the Godot project itself is called Liveforge).
+$art = Join-Path $root "demo\patch_day\art"
+Copy-Item (Join-Path $art "icon_180.png") (Join-Path $out "index.apple-touch-icon.png") -Force
+Copy-Item (Join-Path $art "icon_144.png") (Join-Path $out "index.icon.png") -Force
+$manifestPath = Join-Path $out "index.manifest.json"
+if (Test-Path $manifestPath) {
+    $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+    $manifest.name = "Patch Day"
+    $manifest | Add-Member -NotePropertyName short_name -NotePropertyValue "Patch Day" -Force
+    $manifest | Add-Member -NotePropertyName theme_color -NotePropertyValue "#262b44" -Force
+    [System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 5 -Compress))
+}
+$htmlPath = Join-Path $out "index.html"
+$html = [System.IO.File]::ReadAllText($htmlPath)
+[System.IO.File]::WriteAllText($htmlPath, ($html -replace "<title>[^<]*</title>", "<title>Patch Day</title>"))
 $zip = Join-Path $root "build\liveforge-web.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path (Join-Path $out "*") -DestinationPath $zip

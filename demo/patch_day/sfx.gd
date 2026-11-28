@@ -6,6 +6,7 @@ extends Node
 ##                        headless bots stay silent.
 ##   M                    toggles mute.
 
+const Web := preload("res://demo/patch_day/web.gd")
 const RATE := 22050
 const VOICES := 8
 ## name -> segments. Each segment: wave ("square" | "tri" | "noise"), start and end frequency (Hz),
@@ -31,6 +32,9 @@ const SOUNDS := {
 	"whoosh": [["noise", 1800.0, 400.0, 0.16, 0.18]],
 	"fanfare": [["square", 523.0, 523.0, 0.1, 0.2], ["square", 659.0, 659.0, 0.1, 0.2], ["square", 784.0, 784.0, 0.1, 0.2], ["tri", 1046.0, 1046.0, 0.35, 0.26]],
 }
+
+## Short buzzes on phones that support it (web.gd), tied to these sounds.
+const HAPTICS := {"hurt": 40, "death": 140, "pickup": 15, "portal": 25}
 
 static var _instance: Node = null
 static var _muted := false
@@ -85,6 +89,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _play(sound: String, pitch: float) -> void:
+	if HAPTICS.has(sound):
+		Web.vibrate(int(HAPTICS[sound]))
 	if muted or not _streams.has(sound):
 		return
 	var p := _players[_next]

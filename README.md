@@ -91,6 +91,11 @@ Updated as we build; only verified items are ticked.
   - **Home screen:** a living dungeon panorama, a Minecraft-style splash line, Play and your stats.
   - **Story:** short, skippable slides between rooms, with cartoon voices made with Gradium.
   - **Stars:** three per room (clear it, beat the par time, take no hits). Timed spikes, a pause menu, and nothing auto-starts.
+  - **Plays on phones (web, landscape):**
+    - a floating stick and a DASH button (multi-touch), with a pause button;
+    - pause → Resume (3-2-1 countdown) / Restart room / Sound / Full screen / Home, and auto-pause when the app loses focus or the phone turns upright;
+    - a "Play full screen?" offer with landscape lock and keep-awake; on iPhone, an Add to Home Screen tip;
+    - installable as a full-screen landscape web app, with vibration on hits on Android.
 - [x] **Variant-blind bot crowd:** headless Godot players with committed behaviour profiles. They never read flags; they only read on-screen text.
 - [x] **Track 1 experiment run:** pre-registered, A/A on the same traffic, guardrails, and the decision rule applied ([analysis](experiments/onboarding/ANALYSIS.md)).
 - [x] **`flagsmith-prove-it` Agent Skill:** rehearsed end to end, then used to start the real experiment.

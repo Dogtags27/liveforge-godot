@@ -1,45 +1,63 @@
 extends CanvasLayer
-## Pause menu (Esc or P during a room): the game freezes behind it, including room timers.
+## Pause menu (Esc / P, the on-screen pause button, or automatically when the app loses focus or
+## the phone turns upright). The room freezes behind it, timers included. Resume runs a 3-2-1
+## countdown (main.gd).
 
 signal resumed
+signal restart_pressed
 signal home_pressed
 
 const C := preload("res://demo/patch_day/pd_const.gd")
 const UI := preload("res://demo/patch_day/ui.gd")
 const Sfx := preload("res://demo/patch_day/sfx.gd")
+const Web := preload("res://demo/patch_day/web.gd")
 
 var _sound: Button
+var _full: Button
 
 
 func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(UI.dim(0.6))
-	var card := UI.card(Vector4(26, 18, 26, 18))
+	var card := UI.card(Vector4(26, 16, 26, 16))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 8)
 	var head := UI.pixel("PAUSED", 16, C.GOLD, 4)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(head)
-	var resume := UI.button("RESUME", "primary", 180)
+	var resume := UI.button("RESUME", "primary", 200)
 	resume.pressed.connect(func() -> void: resumed.emit())
-	_sound = UI.button("", "secondary", 180)
+	var restart := UI.button("RESTART ROOM", "secondary", 200)
+	restart.pressed.connect(func() -> void: restart_pressed.emit())
+	_sound = UI.button("", "secondary", 200)
 	_sound.pressed.connect(func() -> void:
 		Sfx.set_muted(not Sfx.is_muted())
 		_update())
-	_update()
-	var home := UI.button("HOME", "secondary", 180)
+	var buttons: Array = [resume, restart, _sound]
+	if Web.can_fullscreen():
+		_full = UI.button("", "secondary", 200)
+		_full.pressed.connect(func() -> void:
+			Web.set_fullscreen(not Web.is_fullscreen())
+			# The browser applies it after this frame; show the new state optimistically.
+			_full.text = "EXIT FULL SCREEN" if _full.text == "FULL SCREEN" else "FULL SCREEN")
+		buttons.append(_full)
+	var home := UI.button("HOME", "secondary", 200)
 	home.pressed.connect(func() -> void: home_pressed.emit())
-	for b: Button in [resume, _sound, home]:
+	buttons.append(home)
+	_update()
+	for b: Button in buttons:
 		col.add_child(b)
 	card.add_child(col)
 	add_child(card)
 	UI.center(card)
-	UI.chain_focus([resume, _sound, home])
+	UI.chain_focus(buttons)
 
 
 func _update() -> void:
 	_sound.text = "SOUND: OFF" if Sfx.is_muted() else "SOUND: ON"
+	if _full:
+		_full.text = "EXIT FULL SCREEN" if Web.is_fullscreen() else "FULL SCREEN"
 
 
 func _unhandled_input(event: InputEvent) -> void:

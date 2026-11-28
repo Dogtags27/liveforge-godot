@@ -50,7 +50,7 @@ func _ready() -> void:
 	_toasts = VBoxContainer.new()
 	_toasts.add_theme_constant_override("separation", 4)
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_toasts.position = Vector2(C.BASE_SIZE.x - 8 - 220, 8)
+	_toasts.position = Vector2(C.BASE_SIZE.x - 40 - 220, 8)   # leaves room for the pause button
 	_toasts.custom_minimum_size = Vector2(220, 0)
 	add_child(_toasts)
 

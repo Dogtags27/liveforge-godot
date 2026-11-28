@@ -17,6 +17,7 @@ const Diorama := preload("res://demo/patch_day/diorama.gd")
 const Splash := preload("res://demo/patch_day/splash.gd")
 const LiveEvent := preload("res://demo/patch_day/live_event.gd")
 const Progress := preload("res://demo/patch_day/progress.gd")
+const Web := preload("res://demo/patch_day/web.gd")
 const VERSION := "Patch Day 0.3"
 
 ## Set by main.gd before add_child (Progress dictionary).
@@ -27,6 +28,7 @@ var _logo: Control
 var _splash_text := ""
 var _menu: VBoxContainer
 var _sound: Button
+var _full: Button
 var _event_badge: PanelContainer
 var _event_label: Label
 var _stats_layer: Control
@@ -66,6 +68,14 @@ func _ready() -> void:
 	var buttons: Array = [play, stats_button, _sound]
 	for b: Button in buttons:
 		_menu.add_child(b)
+	if Web.is_web() and Web.can_fullscreen():
+		# Browsers: full screen instead of Quit (a tap, which browsers require).
+		_full = UI.button("FULL SCREEN", "secondary", 220)
+		_full.pressed.connect(func() -> void:
+			Web.set_fullscreen(not Web.is_fullscreen())
+			_full.text = "EXIT FULL SCREEN" if _full.text == "FULL SCREEN" else "FULL SCREEN")
+		_menu.add_child(_full)
+		buttons.append(_full)
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		var quit := UI.button("QUIT", "secondary", 220)
 		quit.custom_minimum_size.y = 28
@@ -77,7 +87,7 @@ func _ready() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.add_child(_menu)
 	add_child(backdrop)
-	UI.center(backdrop, Vector2(0, 60))
+	UI.center(backdrop, Vector2(0, 56))
 	UI.chain_focus(buttons)
 
 	var version := C.label(VERSION, 9, Color(C.STONE_LIGHT, 0.8), 3)

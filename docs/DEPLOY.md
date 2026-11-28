@@ -13,6 +13,14 @@ Two paths. **A** gets human players in about 15 minutes, using this laptop as th
 | 5. Smoke-test in a browser | Play room 1. Change `room_tuning` in the dashboard while you're in room 2 or later, and a patch note should appear | Only a person with a browser can check this |
 | 6. Share | Post the link in the hackathon Discord | Players are tagged `cohort=human`: the directional Track 1 cohort |
 
+**Phones (the web build plays in landscape)**
+- **itch.io:** in the project's embed options, tick *Mobile friendly*, set the orientation to *Landscape*, and enable the *Fullscreen button*.
+- **GitHub Pages or your own domain:** the build is an installable web app (full screen, landscape). Android Chrome offers to install it.
+- **iPhone:** Safari has no full-screen API on iPhones. Players use Share → Add to Home Screen, which opens it full screen; the game shows this tip itself.
+- **Check it on a real phone once:**
+  - Turn the phone upright: "Turn your phone sideways" should appear and the game should pause.
+  - Try the stick and DASH together, and pause → Resume (3-2-1).
+
 **What to know about path A**
 - **Uptime:** the laptop and the tunnel must stay on.
 - **URL changes:** a restarted tunnel gets a new URL, so re-run steps 3 and 4.

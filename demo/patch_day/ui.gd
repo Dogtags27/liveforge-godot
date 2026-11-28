@@ -5,6 +5,7 @@ extends RefCounted
 
 const C := preload("res://demo/patch_day/pd_const.gd")
 const Sfx := preload("res://demo/patch_day/sfx.gd")
+const Web := preload("res://demo/patch_day/web.gd")
 const PIXEL_FONT := preload("res://demo/patch_day/art/fonts/PressStart2P-Regular.ttf")
 const YELLOW := Color("ffff55")
 
@@ -21,7 +22,9 @@ static func button(text: String, kind := "secondary", min_width := 200.0) -> But
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_ALL
-	b.custom_minimum_size = Vector2(min_width, 34 if kind != "ghost" else 22)
+	# Thumbs need bigger targets than mouse pointers.
+	var tall := Web.touch_mode()
+	b.custom_minimum_size = Vector2(min_width, (40 if tall else 34) if kind != "ghost" else (32 if tall else 22))
 	b.add_theme_font_override("font", PIXEL_FONT)
 	b.add_theme_font_size_override("font_size", 10 if kind != "ghost" else 8)
 	var face: Color
