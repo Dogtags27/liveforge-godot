@@ -1,5 +1,7 @@
 # Demo video: recording script (target 2:50, hard limit 3:00)
 
+> **Superseded.** The final cut (2:57.5, two narrators) is transcribed with timestamps in [video-transcript.md](video-transcript.md). This file is the original shot plan.
+
 One continuous story for all three tracks. The voice-over (VO) is about 400 words at a calm pace. Every number below matches [ANALYSIS.md](../experiments/onboarding/ANALYSIS.md) and [TRACK4_SKILL.md](TRACK4_SKILL.md). If one changes, change it here too.
 
 **Before recording**
