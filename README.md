@@ -62,7 +62,7 @@ Liveforge.track("level_1_complete")                              # conversion ev
   - With no skill, the agent served the test variant before the experiment started.
   - Details: [docs/TRACK4_SKILL.md](docs/TRACK4_SKILL.md).
 - **Track 3: verified on every push.** CI starts the real self-hosted Flagsmith, runs headless Godot against it, and checks the public API only exposes what games need.
-  - The addon has 92 unit tests.
+  - The addon has 105 unit tests.
   - What Flagsmith powers in *Patch Day*: [docs/LIVEOPS.md](docs/LIVEOPS.md).
 
 ## Repo map
