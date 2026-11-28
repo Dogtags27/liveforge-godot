@@ -84,6 +84,11 @@ static func take_refresh() -> bool:
 	return is_web() and bool(_js("PatchDay.takeRefresh()"))
 
 
+## True when the page is driven by browser automation (navigator.webdriver), e.g. a headless test tool.
+static func is_automated() -> bool:
+	return is_web() and bool(_js("navigator.webdriver === true"))
+
+
 ## A short buzz (Android browsers; iPhones ignore it).
 static func vibrate(ms: int) -> void:
 	if is_web():

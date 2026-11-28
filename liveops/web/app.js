@@ -86,7 +86,7 @@ function count(id, value) {
   if (from === to) { el.textContent = to.toLocaleString(); return; }
   const t0 = performance.now();
   const step = (t) => {
-    const k = Math.min(1, (t - t0) / 600);
+    const k = Math.min(1, Math.max(0, (t - t0) / 600)); // rAF time can be a little before t0
     el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString();
     if (k < 1) requestAnimationFrame(step);
   };
@@ -204,7 +204,7 @@ function donut(cohorts) {
   $("donut").innerHTML = arcs.join("") + `<text x="60" y="58" text-anchor="middle" fill="var(--text)" font-family="PressStart" font-size="11">${total.toLocaleString()}</text>` +
     `<text x="60" y="74" text-anchor="middle" fill="var(--muted)" font-size="9">players</text>`;
   bindTips($("donut"));
-  const names = { human: "Humans", bot: "Test bots", dev: "Developers", preview: "Editor previews", smoke: "Smoke tests", unknown: "Unknown" };
+  const names = { human: "Humans", bot: "Test bots", automated: "Automated browsers", dev: "Developers", preview: "Editor previews", smoke: "Smoke tests", unknown: "Unknown" };
   $("cohorts").innerHTML = cohorts.map((c) => `<li><i style="background:${COHORT_COLORS[c.name] || "var(--c-other)"}"></i>${names[c.name] || c.name}<b>${c.players.toLocaleString()}</b></li>`).join("");
 }
 

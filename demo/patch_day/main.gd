@@ -115,7 +115,10 @@ func _ready() -> void:
 ## A cohort given on the command line or by a preview persona is kept.
 func _tag_cohort() -> void:
 	if not Liveforge.get_traits().has("cohort"):
-		Liveforge.set_trait("cohort", "dev" if OS.is_debug_build() else "human")
+		# Browsers driven by automation (headless test tools, crawlers) report navigator.webdriver:
+		# they are tagged `automated`, so the human cohort only holds real players.
+		var cohort := "dev" if OS.is_debug_build() else ("automated" if Web.is_automated() else "human")
+		Liveforge.set_trait("cohort", cohort)
 
 
 func _setup_display() -> void:

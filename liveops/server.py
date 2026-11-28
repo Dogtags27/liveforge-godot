@@ -268,7 +268,7 @@ def stats():
 
 def _who(identifier, cohort):
     tag = hashlib.sha1(identifier.encode()).hexdigest()[:4]
-    return ("Bot" if cohort == "bot" else "Player") + " #" + tag
+    return ("Bot" if cohort in ("bot", "automated") else "Player") + " #" + tag
 
 
 def experiment():
