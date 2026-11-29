@@ -1,6 +1,7 @@
 extends RefCounted
 ## The player's saved progress (user://patch_day.cfg, this device only): stats for the home screen,
-## best stars per room, and which story chapters were already seen. `runs_completed` is also sent to
+## best stars per room, which story chapters were already seen, and which first-time tips (tips.gd)
+## were already shown. `runs_completed` is also sent to
 ## Flagsmith as a trait (the `veterans` segment). The record/merge rules are pure, for tests.
 
 const C := preload("res://demo/patch_day/pd_const.gd")
@@ -17,6 +18,7 @@ const DEFAULTS := {
 	"best_score": 0,
 	"stars": {},
 	"story_seen": [],
+	"tips_seen": [],
 }
 
 

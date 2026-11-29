@@ -30,6 +30,18 @@
       {"id": "keep_1", "speaker": "warden", "scene": "warden", "text": "WHO touched my dungeon? I liked it buggy!"},
       {"id": "keep_2", "speaker": "patchy", "scene": "advice_warden", "text": "He charges like a grumpy goat. Make him bonk a wall!"}
     ],
+    "spire": [
+      {"id": "spire_1", "speaker": "warden", "scene": "spire", "text": "You'll never catch me! I'm running up my tower!"},
+      {"id": "spire_2", "speaker": "patchy", "scene": "advice_spire", "text": "Eight floors of trouble. Climb fast, and don't look down!"}
+    ],
+    "dark": [
+      {"id": "dark_1", "speaker": "batty", "scene": "dark", "text": "Squeak! Who turned off the torches? I can't see my own wings!"},
+      {"id": "dark_2", "speaker": "byte", "scene": "advice_dark", "text": "One torch. Five crystals. And something just said boo."}
+    ],
+    "collapse": [
+      {"id": "collapse_1", "speaker": "warden", "scene": "collapse", "text": "If I can't have my buggy dungeon, nobody can! STOMP!"},
+      {"id": "collapse_2", "speaker": "patchy", "scene": "advice_collapse", "text": "It's falling apart! Run right, Sir Byte, and don't stop!"}
+    ],
     "ending": [
       {"id": "end_1", "speaker": "warden", "scene": "warden_sad", "text": "Fine. FINE. The dungeon is fixed. I'm going to my room."},
       {"id": "end_2", "speaker": "patchy", "scene": "party", "text": "You did it! Next time, hide new stuff behind a feature flag!"}

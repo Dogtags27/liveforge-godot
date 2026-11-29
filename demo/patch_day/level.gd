@@ -1,18 +1,20 @@
 extends Node2D
-## A room layout (ASCII, 11 rows of 20 to 80 characters), its collision, the enemies' path grid, and
-## the tile renderer. Room 1 uses LAYOUT (one screen); later rooms pass their own (rooms.gd, possibly
-## served by Flagsmith), which may run wider than the screen: room.gd's camera scrolls with the hero.
+## A room layout (ASCII, 11 to 33 rows of 20 to 80 characters), its collision, the enemies' path grid,
+## and the tile renderer. Room 1 uses LAYOUT (one screen); later rooms pass their own (rooms.gd,
+## possibly served by Flagsmith), which may run wider or taller than the screen: room.gd's camera
+## scrolls with the hero.
 ## Legend: # wall · b wall with banner · . floor · ^ spikes · P player · B boss · C crystal · O portal
 ##         s slime (chaser) · h / v bat patrolling horizontally / vertically · t caster (shoots)
 ##         W warden (charging boss that bursts bolts) · + heart potion · x timed spikes (up, then down)
 ##         > / < boost pad: launches the hero right / left (you can't walk against it)
 ##         D gate, shut at the start · d gate, open at the start · L lever: flips every gate
 ##         F checkpoint: the hero respawns at the last one touched
+##         S sprint potion: a burst of speed (it comes back after a while) · G ghost: drifts through walls
 
 const C := preload("res://demo/patch_day/pd_const.gd")
 ## Characters a layout may use; markers sit on floor.
-const LEGEND := "#b.^PBCOshvtW+x><DdLF"
-const ENEMY_MARKERS := "shvtW"
+const LEGEND := "#b.^PBCOshvtW+x><DdLFSG"
+const ENEMY_MARKERS := "shvtWG"
 ## Timed spikes: up for half the period, down for the other half; neighbours alternate. They rattle
 ## for WARN_SEC before rising, so a careful player can always read them.
 const SPIKE_PERIOD := 2.4
@@ -37,8 +39,9 @@ const LAYOUT := [
 	"####################",
 ]
 
-## Width in cells (every row has the same length).
+## Size in cells (every row has the same length).
 var cols := C.COLS
+var rows := C.ROWS
 var spawn := Vector2.ZERO
 var boss_spawn := Vector2.ZERO
 ## First crystal (room 1 has exactly one); `crystals` lists them all.
@@ -48,6 +51,7 @@ var portal_pos := Vector2.ZERO
 ## Enemy spawns in reading order: {"kind": "s" | "h" | "v" | "t" | "W", "pos": Vector2}.
 var enemies: Array[Dictionary] = []
 var hearts: Array[Vector2] = []
+var sprints: Array[Vector2] = []
 var walls: Array[Rect2] = []
 var hazards: Array[Rect2] = []
 ## Timed spikes and their phase offsets (seconds).
@@ -75,7 +79,8 @@ func _init(layout: Array = LAYOUT) -> void:
 	name = "Level"
 	z_index = -10
 	cols = (layout[0] as String).length()
-	for y in C.ROWS:
+	rows = layout.size()
+	for y in rows:
 		var row: String = layout[y]
 		for x in cols:
 			var ch := row[x]
@@ -115,6 +120,8 @@ func _init(layout: Array = LAYOUT) -> void:
 				"F":
 					checkpoints.append(cell_center(cell))
 					checkpoint_lit.append(false)
+				"S":
+					sprints.append(cell_center(cell))
 				_:
 					if ENEMY_MARKERS.contains(ch):
 						enemies.append({"kind": ch, "pos": cell_center(cell)})
@@ -127,7 +134,7 @@ func _init(layout: Array = LAYOUT) -> void:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Redraw every frame when something animates, and always in a wide room (it draws only what's on screen).
-	set_process(cols > C.COLS or not (timed.is_empty() and boosts.is_empty() and gates.is_empty() and levers.is_empty() and checkpoints.is_empty()))
+	set_process(cols > C.COLS or rows > C.ROWS or not (timed.is_empty() and boosts.is_empty() and gates.is_empty() and levers.is_empty() and checkpoints.is_empty()))
 	add_child(_static_body("Walls", walls))
 	if not gates.is_empty():
 		var body := _static_body("Gates", [])
@@ -193,7 +200,7 @@ func is_wall(cell: Vector2i) -> bool:
 
 ## Outside the room or a wall (gates don't count): what the tile renderer draws as stone.
 func is_static_wall(cell: Vector2i) -> bool:
-	if cell.x < 0 or cell.y < 0 or cell.x >= cols or cell.y >= C.ROWS:
+	if cell.x < 0 or cell.y < 0 or cell.x >= cols or cell.y >= rows:
 		return true
 	return _wall.has(cell)
 
@@ -211,7 +218,7 @@ func world_to_cell(p: Vector2) -> Vector2i:
 
 
 func bounds() -> Rect2:
-	return Rect2(0, 0, cols * C.CELL, C.ROWS * C.CELL)
+	return Rect2(0, 0, cols * C.CELL, rows * C.CELL)
 
 
 ## The boost direction under `p` (Vector2.ZERO when not on a pad).
@@ -309,7 +316,7 @@ func _set_gate(g: Dictionary, shut: bool) -> void:
 # --- Build --------------------------------------------------------------------------------------------
 
 func _build_wall_rects() -> void:
-	for y in C.ROWS:
+	for y in rows:
 		var x := 0
 		while x < cols:
 			if not _wall.has(Vector2i(x, y)):
@@ -322,7 +329,7 @@ func _build_wall_rects() -> void:
 
 
 func _build_astar() -> void:
-	astar.region = Rect2i(0, 0, cols, C.ROWS)
+	astar.region = Rect2i(0, 0, cols, rows)
 	astar.cell_size = Vector2(C.CELL, C.CELL)
 	astar.offset = Vector2(C.CELL * 0.5, C.CELL * 0.5)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -336,20 +343,25 @@ func _build_astar() -> void:
 
 # --- Render ---------------------------------------------------------------------------------------------
 
-## Columns [from, to) on screen (plus one either side); all of them in a one-screen room.
-func _visible_columns() -> Vector2i:
-	if cols <= C.COLS or not is_inside_tree():
-		return Vector2i(0, cols)
+## The cells on screen (plus one around): Rect2i(first column, first row, columns, rows). All of
+## them in a one-screen room.
+func _visible_cells() -> Rect2i:
+	if (cols <= C.COLS and rows <= C.ROWS) or not is_inside_tree():
+		return Rect2i(0, 0, cols, rows)
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
-	return Vector2i(maxi(0, floori(view.position.x / C.CELL) - 1), mini(cols, ceili(view.end.x / C.CELL) + 1))
+	var x0 := maxi(0, floori(view.position.x / C.CELL) - 1)
+	var y0 := maxi(0, floori(view.position.y / C.CELL) - 1)
+	var x1 := mini(cols, ceili(view.end.x / C.CELL) + 1)
+	var y1 := mini(rows, ceili(view.end.y / C.CELL) + 1)
+	return Rect2i(x0, y0, maxi(0, x1 - x0), maxi(0, y1 - y0))
 
 
 func _draw() -> void:
 	var tex := C.TILES
-	var span := _visible_columns()
+	var span := _visible_cells()
 	# Floor, spikes and soft wall shadows (light comes from the top-left).
-	for y in C.ROWS:
-		for x in range(span.x, span.y):
+	for y in range(span.position.y, span.end.y):
+		for x in range(span.position.x, span.end.x):
 			var cell := Vector2i(x, y)
 			if _wall.has(cell):
 				continue
@@ -370,8 +382,8 @@ func _draw() -> void:
 	for i in checkpoints.size():
 		_draw_checkpoint(checkpoints[i], checkpoint_lit[i])
 	# Walls: a brick face where the wall meets floor to the south, otherwise the wall top with a stone rim.
-	for y in C.ROWS:
-		for x in range(span.x, span.y):
+	for y in range(span.position.y, span.end.y):
+		for x in range(span.position.x, span.end.x):
 			var cell := Vector2i(x, y)
 			if not _wall.has(cell):
 				continue
@@ -387,8 +399,8 @@ func _draw() -> void:
 				draw_rect(r, C.BROWN)
 				_top_edges(cell, r)
 	# Lip where a wall top meets its brick face.
-	for y in C.ROWS:
-		for x in range(span.x, span.y):
+	for y in range(span.position.y, span.end.y):
+		for x in range(span.position.x, span.end.x):
 			var cell := Vector2i(x, y)
 			if _wall.has(cell) and not is_static_wall(cell + Vector2i(0, 1)) and is_static_wall(cell + Vector2i(0, -1)):
 				var r := cell_rect(cell)

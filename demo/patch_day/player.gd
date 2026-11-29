@@ -2,6 +2,7 @@ extends CharacterBody2D
 ## Patch Day player: smooth top-down movement, a dash with i-frames and cooldown, 3 HP with a short
 ## invulnerability after each hit. Boost pads (level.gd ">" / "<") launch him along their lane: the
 ## room calls boost() while he stands on one; he can still steer across it, never against it.
+## A sprint potion (sprint()) makes him faster for a few seconds, with a quicker dash recharge.
 ## `speed` is live-tuned: player.tscn binds it to the `player_speed` flag via
 ## metadata/_liveforge_bindings, so read it every frame (never cache it).
 
@@ -28,6 +29,9 @@ void fragment() {
 @export var max_hp := 3
 ## How long a boost carries on after the hero leaves the pad (seconds).
 @export var boost_hold := 0.2
+## While sprinting: speed and dash recharge multipliers.
+@export var sprint_speed_mult := 1.6
+@export var sprint_dash_cd_mult := 0.5
 
 var hp := 3
 var dash_enabled := true
@@ -40,6 +44,9 @@ var moved_distance := 0.0
 var dead := false
 
 var boost_speed := 480.0
+## Seconds of sprint left (0 when not sprinting), and how long the current sprint lasts in total.
+var sprint_left := 0.0
+var sprint_total := 1.0
 var _boost_left := 0.0
 var _boost_dir := Vector2.RIGHT
 var _dash_left := -1.0
@@ -98,6 +105,16 @@ func boost(dir: Vector2, strength: float) -> bool:
 	return fresh
 
 
+func is_sprinting() -> bool:
+	return sprint_left > 0.0
+
+
+## A sprint potion: faster running and dash recharge for `seconds`.
+func sprint(seconds: float) -> void:
+	sprint_total = maxf(0.1, seconds)
+	sprint_left = sprint_total
+
+
 func dash_ready() -> bool:
 	return dash_enabled and _dash_cd <= 0.0 and not is_dashing()
 
@@ -119,6 +136,15 @@ func take_hit(source: Vector2) -> bool:
 	return true
 
 
+## Crushed by the collapse: down at once, whatever the invulnerability.
+func crush() -> void:
+	hp = 0
+	dead = true
+	controls_enabled = false
+	visible = false
+	velocity = Vector2.ZERO
+
+
 func respawn(at: Vector2) -> void:
 	global_position = at
 	velocity = Vector2.ZERO
@@ -129,11 +155,13 @@ func respawn(at: Vector2) -> void:
 	_dash_left = -1.0
 	_dash_cd = 0.0
 	_boost_left = 0.0
+	sprint_left = 0.0
 	_flash = 0.0
 
 
 func _physics_process(delta: float) -> void:
-	_dash_cd = maxf(0.0, _dash_cd - delta)
+	sprint_left = maxf(0.0, sprint_left - delta)
+	_dash_cd = maxf(0.0, _dash_cd - delta * (1.0 / sprint_dash_cd_mult if is_sprinting() else 1.0))
 	_invuln = maxf(0.0, _invuln - delta)
 	_stun = maxf(0.0, _stun - delta)
 	var input := Vector2.ZERO
@@ -168,8 +196,14 @@ func _physics_process(delta: float) -> void:
 			_spawn_ghost(C.GOLD)
 	else:
 		_dash_left = maxf(_dash_left - delta, -1.0)
-		var target := input * speed if _stun <= 0.0 else Vector2.ZERO
+		var run := speed * (sprint_speed_mult if is_sprinting() else 1.0)
+		var target := input * run if _stun <= 0.0 else Vector2.ZERO
 		var rate := accel if input.length() > 0.05 else friction
+		if is_sprinting() and velocity.length() > speed * 1.1:
+			_ghost_timer -= delta
+			if _ghost_timer <= 0.0:
+				_ghost_timer = 0.07
+				_spawn_ghost(C.WHITE.lerp(Color("5ac54f"), 0.8))
 		if _stun > 0.0:
 			rate = friction * 0.5
 		velocity = velocity.move_toward(target, rate * delta)
@@ -207,6 +241,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, w, Color(C.INK, 0.35))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if is_sprinting() and not dead:
+		# Sprint timer: a green ring around the feet that empties.
+		var left := clampf(sprint_left / sprint_total, 0.0, 1.0)
+		draw_arc(Vector2(0, 2), 14.0, -PI / 2.0, -PI / 2.0 + TAU * left, 20, Color("5ac54f"), 2.0)
 	if dash_enabled and _dash_cd > 0.0 and not dead:
 		# Small cooldown arc under the feet.
 		var frac := clampf(1.0 - _dash_cd / dash_cooldown, 0.0, 1.0)

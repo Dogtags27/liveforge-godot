@@ -65,6 +65,7 @@ func test_old_save_loads_writable_progress() -> void:
 	var again := Progress.load_stats(file)
 	assert_eq(Progress.total_stars(again), 3, "round-trips")
 	assert_eq(again["story_seen"], ["intro"])
+	assert_eq(again["tips_seen"], [], "tips_seen defaults to empty for an older save")
 	assert_true(Progress.record_room(again, "hall", 2, 0, 2), "a loaded save stays writable")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 

@@ -75,7 +75,7 @@ func _ready() -> void:
 	total.add_child(UI.pixel("%d / %d" % [stars, rooms.size() * 3], 16, C.WHITE, 3))
 	col.add_child(total)
 	_medals = Control.new()
-	_medals.custom_minimum_size = Vector2(rooms.size() * 86, 58)
+	_medals.custom_minimum_size = Vector2(rooms.size() * _medal_step(), 58)
 	_medals.draw.connect(_draw_medals)
 	_medals.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var medal_row := CenterContainer.new()
@@ -122,6 +122,11 @@ func _ready() -> void:
 	Sfx.play("fanfare")
 
 
+## Width per room medal: 86 px, narrower when a long run would not fit on screen.
+func _medal_step() -> float:
+	return minf(86.0, 540.0 / maxf(1.0, rooms.size()))
+
+
 func _chip(text: String, color: Color) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", C.panel_style(color, C.INK, 1, 3, Vector4(6, 2, 6, 2)))
@@ -139,11 +144,12 @@ func _draw_medals() -> void:
 	var font := UI.PIXEL_FONT
 	for i in rooms.size():
 		var r: Dictionary = rooms[i]
-		var box := Rect2(i * 86 + 3, 0, 80, 56)
+		var step := _medal_step()
+		var box := Rect2(i * step + 3, 0, step - 6, 56)
 		_medals.draw_rect(box, Color(C.INK, 0.7))
 		_medals.draw_rect(box, C.SLATE, false, 1.0)
 		_medals.draw_string(font, Vector2(box.position.x, 16), "ROOM %d" % int(r.get("number", i + 1)), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 8, C.STONE_LIGHT)
 		var n := int(r.get("stars", 0))
 		for s in 3:
-			Art.star(_medals, Vector2(box.position.x + 20 + s * 20, 36), 8.0, s < n)
+			Art.star(_medals, Vector2(box.get_center().x - 20 + s * 20, 36), 8.0, s < n)
 		_medals.draw_string(ThemeDB.fallback_font, Vector2(box.position.x, 54), fmt_time(float(r.get("seconds", 0.0))), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 9, C.STONE)

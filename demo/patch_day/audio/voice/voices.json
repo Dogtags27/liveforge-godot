@@ -115,6 +115,54 @@
       "duration_sec": 4.08,
       "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
     },
+    "spire_1": {
+      "speaker": "warden",
+      "text": "You'll never catch me! I'm running up my tower!",
+      "sha1": "69235869c3ea973fa3d2db6ad3dbe32c9ebff9d8",
+      "file": "res://demo/patch_day/audio/voice/spire_1.wav",
+      "duration_sec": 4.56,
+      "voice_id": "vox_emb_BIGi3uVY7WzsSO8Y"
+    },
+    "spire_2": {
+      "speaker": "patchy",
+      "text": "Eight floors of trouble. Climb fast, and don't look down!",
+      "sha1": "c1c3de96ad95192ea6c2f7e2495ad28fceaa820f",
+      "file": "res://demo/patch_day/audio/voice/spire_2.wav",
+      "duration_sec": 4.48,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    },
+    "dark_1": {
+      "speaker": "batty",
+      "text": "Squeak! Who turned off the torches? I can't see my own wings!",
+      "sha1": "86d944628239d19c711792b021015c1a0b2a514b",
+      "file": "res://demo/patch_day/audio/voice/dark_1.wav",
+      "duration_sec": 5.04,
+      "voice_id": "vox_emb_ZOc7uHmk8JKm0l7v"
+    },
+    "dark_2": {
+      "speaker": "byte",
+      "text": "One torch. Five crystals. And something just said boo.",
+      "sha1": "39c7adeb33978499b482858a55071ac5897cfb1e",
+      "file": "res://demo/patch_day/audio/voice/dark_2.wav",
+      "duration_sec": 4.56,
+      "voice_id": "vox_emb_1jMOeUTNW69IrY2B"
+    },
+    "collapse_1": {
+      "speaker": "warden",
+      "text": "If I can't have my buggy dungeon, nobody can! STOMP!",
+      "sha1": "cc364bb0f0d97f3f785295675d19ad0db5a9fbe8",
+      "file": "res://demo/patch_day/audio/voice/collapse_1.wav",
+      "duration_sec": 5.52,
+      "voice_id": "vox_emb_BIGi3uVY7WzsSO8Y"
+    },
+    "collapse_2": {
+      "speaker": "patchy",
+      "text": "It's falling apart! Run right, Sir Byte, and don't stop!",
+      "sha1": "1c107b4cd8fa57abbda8e7c5f6d6e3a706a2bff2",
+      "file": "res://demo/patch_day/audio/voice/collapse_2.wav",
+      "duration_sec": 4.64,
+      "voice_id": "vox_emb_5R88vQ2TeG7fUey1"
+    },
     "end_1": {
       "speaker": "warden",
       "text": "Fine. FINE. The dungeon is fixed. I'm going to my room.",

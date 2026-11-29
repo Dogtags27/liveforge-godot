@@ -17,6 +17,7 @@ const Diorama := preload("res://demo/patch_day/diorama.gd")
 const Splash := preload("res://demo/patch_day/splash.gd")
 const LiveEvent := preload("res://demo/patch_day/live_event.gd")
 const Progress := preload("res://demo/patch_day/progress.gd")
+const Rooms := preload("res://demo/patch_day/rooms.gd")
 const Web := preload("res://demo/patch_day/web.gd")
 const Settings := preload("res://demo/patch_day/settings.gd")
 const VERSION := "Patch Day 0.3"
@@ -198,7 +199,7 @@ func _open_stats() -> void:
 			[_fmt_time(best) if best > 0.0 else "--", "best run"],
 			[str(stats["best_score"]), "best score"],
 			[str(stats["rooms_cleared"]), "rooms cleared"],
-			["%d/12" % Progress.total_stars(stats), "stars"],
+			["%d/%d" % [Progress.total_stars(stats), (1 + Rooms.ROOMS.size()) * 3], "stars"],
 			[str(stats["deaths"]), "oopses"],
 		]:
 			grid.add_child(_stat_tile(tile[0], tile[1]))

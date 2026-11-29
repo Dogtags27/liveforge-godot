@@ -12,6 +12,8 @@ const T_SLIME := 108
 const T_BAT := 120
 const T_WARDEN := 109
 const T_CASTER := 111
+const T_GHOST := 121
+const T_POTION_GREEN := 114
 const T_BRICK := 40
 const T_BANNER := 29
 const T_GRATE := 28
@@ -303,6 +305,75 @@ static func scene(ci: CanvasItem, rect: Rect2, id: String, t: float) -> void:
 				for i in 4:
 					var dy := fmod(t * 90.0 + i * 13.0, 50.0)
 					ci.draw_line(cloud + Vector2(-20 + i * 13, 16 + dy), cloud + Vector2(-22 + i * 13, 24 + dy), C.BLUE, 2.0)
+		"spire", "advice_spire":
+			# A tower of bricks rising out of the panel; the Warden at the top, the knight below.
+			ci.draw_rect(rect, C.NAVY)
+			for i in 18:
+				var sx := rect.position.x + fmod(i * 97.0, rect.size.x)
+				var sy := rect.position.y + fmod(i * 53.0, rect.size.y * 0.6)
+				ci.draw_rect(Rect2(sx, sy, 2, 2), Color(C.WHITE, 0.4 + 0.4 * sin(t * 3.0 + i)))
+			var climb := fmod(t * 40.0, 64.0)
+			for k in 7:
+				var by := rect.end.y - (k + 1) * 64.0 + climb
+				tile(ci, T_BRICK, Rect2(cx - 64, by, 64, 64))
+				tile(ci, T_BRICK, Rect2(cx, by, 64, 64))
+			if id == "spire":
+				sprite(ci, T_WARDEN, Vector2(cx, rect.position.y + 70 + sin(t * 4.0) * 3.0), 4.0)
+				mark(ci, Vector2(cx + 70, rect.position.y + 40), "UP!", 20, C.GOLD, t)
+				shadow(ci, Vector2(cx - 130, foot), 22.0)
+				sprite(ci, T_KNIGHT, Vector2(cx - 130, foot), 5.0)
+				mark(ci, Vector2(cx - 130, foot - 92), "?!", 18, C.STONE_LIGHT, t)
+			else:
+				sprite(ci, T_KNIGHT, Vector2(cx - 100, foot - 40 - absf(sin(t * 6.0)) * 20.0), 5.0)
+				for i in 2:
+					var bx := rect.position.x + fmod(t * 140.0 + i * 260.0, rect.size.x)
+					sprite(ci, T_BAT, Vector2(bx, rect.position.y + 70 + i * 50), 3.5)
+				mark(ci, Vector2(cx + 120, rect.position.y + 60), "8 FLOORS", 18, C.GOLD, t)
+		"dark", "advice_dark":
+			backdrop(ci, rect, t, 32.0, 23, false)
+			ci.draw_rect(rect, Color(0.03, 0.02, 0.06, 0.92))
+			if id == "dark":
+				# Only two little eyes in the black, then a squeak.
+				var ex := cx + sin(t * 1.3) * 80.0
+				var ey := rect.position.y + 80 + sin(t * 2.1) * 10.0
+				var blink := 1.0 if fmod(t, 2.4) > 0.15 else 0.1
+				ci.draw_rect(Rect2(ex - 9, ey, 5, 5 * blink), C.GOLD)
+				ci.draw_rect(Rect2(ex + 4, ey, 5, 5 * blink), C.GOLD)
+				mark(ci, Vector2(ex, ey - 16), "?!", 18, C.STONE_LIGHT, t)
+				torch(ci, Vector2(rect.position.x + 60, floor_y - 24), t, 1.0, clampf(sin(t * 2.0), 0.0, 1.0))
+			else:
+				var kx := cx - 60.0
+				ci.draw_circle(Vector2(kx, foot - 40), 70.0, Color(C.GOLD, 0.08))
+				ci.draw_circle(Vector2(kx, foot - 40), 44.0, Color(C.SAND_LIGHT, 0.10))
+				shadow(ci, Vector2(kx, foot), 22.0)
+				sprite(ci, T_KNIGHT, Vector2(kx, foot), 5.0)
+				torch(ci, Vector2(kx + 36, foot - 50), t, 1.2)
+				var gx := cx + 110.0 + sin(t * 1.5) * 20.0
+				sprite(ci, T_GHOST, Vector2(gx, foot - 30 + sin(t * 3.0) * 6.0), 5.0, true, Color(1, 1, 1, 0.45 + 0.25 * sin(t * 2.0)))
+				mark(ci, Vector2(gx, foot - 120), "boo", 16, C.STONE_LIGHT, t)
+		"collapse", "advice_collapse":
+			backdrop(ci, rect, t, 32.0, 29, id == "collapse")
+			var quake := sin(t * 40.0) * 2.0
+			for i in 12:
+				var k := fmod(t * 0.8 + i * 0.083, 1.0)
+				var rx := rect.position.x + fmod(i * 61.0, rect.size.x)
+				var ry := rect.position.y + k * rect.size.y
+				ci.draw_rect(Rect2(rx + quake, ry, 6 + i % 3 * 3, 6 + i % 3 * 3), Color(C.STONE if i % 2 else C.SAND_DARK, 1.0 - k * 0.5))
+			if id == "collapse":
+				for i in 3:
+					var crack_x := rect.position.x + 80.0 + i * 160.0
+					ci.draw_polyline(PackedVector2Array([Vector2(crack_x, rect.position.y), Vector2(crack_x + 12, rect.position.y + 40), Vector2(crack_x - 6, rect.position.y + 80), Vector2(crack_x + 8, floor_y)]), C.INK, 3.0)
+				shadow(ci, Vector2(cx + quake, foot), 40.0)
+				sprite(ci, T_WARDEN, Vector2(cx + quake, foot - absf(sin(t * 6.0)) * 10.0), 7.0)
+				mark(ci, Vector2(cx, foot - 128), "STOMP!", 22, C.RED, t)
+			else:
+				# The knight runs right; the dark swallows the left of the panel behind him.
+				var edge := rect.position.x + 60.0 + fmod(t * 30.0, 90.0)
+				ci.draw_rect(Rect2(rect.position.x, rect.position.y, edge - rect.position.x, rect.size.y), Color(0.03, 0.02, 0.05))
+				var kx2 := cx + 40.0 + sin(t * 2.0) * 20.0
+				shadow(ci, Vector2(kx2, foot), 22.0)
+				sprite(ci, T_KNIGHT, Vector2(kx2, foot - absf(sin(t * 12.0)) * 8.0), 5.0)
+				mark(ci, Vector2(kx2 + 110, foot - 70), ">>>", 24, C.GOLD, t)
 		"party":
 			backdrop(ci, rect, t, 32.0, 19)
 			gem(ci, Vector2(cx, foot - 110 + sin(t * 3.0) * 4.0), 2.2, t)

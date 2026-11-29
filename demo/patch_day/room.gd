@@ -3,8 +3,12 @@ extends Node2D
 ## dodging bats, slimes, casters' bolts and the Warden. The built-in rooms run three screens wide, in
 ## chambers: the camera follows the hero and scrolls the map as he heads right (or back left).
 ## Enemies wake as the hero comes near, so nothing acts off-screen. Boost pads launch the hero along
-## their lane, levers flip every gate in the room, and the last checkpoint touched is where he
-## respawns (with the gates as they were then).
+## their lane, levers flip every gate in the room, sprint potions speed him up, and the last
+## checkpoint touched is where he respawns (with the gates as they were then).
+## Kinds of map (rooms.gd "kind"): "wide" scrolls sideways; "tall" also scrolls up and down; "dark"
+## lights only a circle around the hero (room_tuning.vision_px); "collapse" crumbles from the left at
+## room_tuning.collapse_speed and kills on contact (it never swallows a crystal still to collect).
+## The first time something new comes on screen, the room freezes for a "NEW!" card (tips.gd).
 ## What a live-ops team changes without a rebuild comes from Flagsmith through Liveforge (rooms.gd):
 ##   room_layouts  the map, read when the room loads (validated, else the built-in one)
 ##   room_tuning   enemy speeds, fire interval, burst size, boost speed: applied live, with a patch note
@@ -26,6 +30,9 @@ const Rooms := preload("res://demo/patch_day/rooms.gd")
 const Sfx := preload("res://demo/patch_day/sfx.gd")
 const Boss := preload("res://demo/patch_day/boss.gd")
 const Minimap := preload("res://demo/patch_day/minimap.gd")
+const Tips := preload("res://demo/patch_day/tips.gd")
+const SprintPotion := preload("res://demo/patch_day/sprint_potion.gd")
+const Ghost := preload("res://demo/patch_day/enemies/ghost.gd")
 const Slime := preload("res://demo/patch_day/enemies/slime.gd")
 const Bat := preload("res://demo/patch_day/enemies/bat.gd")
 const Caster := preload("res://demo/patch_day/enemies/caster.gd")
@@ -36,14 +43,37 @@ const T_WARDEN := 109
 const PICKUP_PX := 18.0
 const PORTAL_PX := 18.0
 const WARDEN_HIT_PX := 22.0
-## Enemies wake when the hero is this close horizontally (a little more than half a screen).
+## Enemies wake when the hero is this close horizontally (a little more than half a screen)...
 const WAKE_PX := 360.0
+## ...and vertically (matters in tall rooms).
+const WAKE_PY := 240.0
 ## The camera holds still while the hero is within this distance of the screen centre...
 const CAM_DEADZONE := 40.0
 ## ...and leads him by this many seconds of his horizontal speed (capped), so the map shifts ahead.
 const CAM_LOOKAHEAD := 0.25
 const CAM_LOOKAHEAD_MAX := 96.0
 const CAM_FOLLOW := 7.0
+const CAM_DEADZONE_Y := 28.0
+## The collapse starts this long after the hero first moves (and after each respawn).
+const COLLAPSE_GRACE_SEC := 2.0
+## Between two "NEW!" cards the hero gets at least this much play; things just past the screen edge
+## (TIP_AHEAD_PX) join the card that's showing, so they come in a few cards, not a stream of them.
+const TIP_GAP_SEC := 4.0
+const TIP_AHEAD_PX := 160.0
+## It stops this far short of a crystal still to collect.
+const COLLAPSE_CRYSTAL_GAP := 48.0
+const DARK_SHADER := """
+shader_type canvas_item;
+uniform vec2 center;
+uniform float radius = 120.0;
+varying vec2 local_pos;
+void vertex() { local_pos = VERTEX; }
+void fragment() {
+	float d = distance(local_pos, center);
+	float a = smoothstep(radius * 0.5, radius, d);
+	COLOR = vec4(0.035, 0.028, 0.06, 0.975 * a);
+}
+"""
 
 enum State { PLAYING, DYING, EXITED }
 
@@ -52,6 +82,9 @@ var room_id := "hall"
 var room_number := 2
 ## False stops the camera following the hero (the visual QA overview frames the whole room).
 var follow := true
+## The player's saved progress (main.gd passes its own and saves it when the room is cleared);
+## first-time tips show only when it is set.
+var stats: Dictionary = {}
 
 var title := ""
 var layout_source := "built-in"
@@ -65,8 +98,15 @@ var hits := 0
 var elapsed := 0.0
 var started := false
 var collected := 0
-## World x at the centre of the screen (read by the minimap).
+## World position at the centre of the screen (read by the minimap).
 var view_x := 0.0
+var view_y := 0.0
+## "wide", "tall", "dark" or "collapse" (rooms.gd).
+var kind := "wide"
+## Dark rooms: the cells the torch has lit so far (the minimap only shows these).
+var explored := {}
+## Collapse rooms: world x of the crumbling front (everything left of it is gone).
+var collapse_x := 0.0
 
 var level: Level
 var hud: Hud
@@ -77,6 +117,7 @@ var warden: Boss
 var camera: Camera2D
 var crystals: Array = []
 var hearts: Array = []
+var sprints: Array = []
 ## Every enemy: slimes, bats, casters and the Warden (each has wake / sleep / reset / touch_radius).
 var enemies: Array[Node2D] = []
 
@@ -93,11 +134,20 @@ var _on_lever := -1
 var _checkpoint := -1
 var _respawn_at := Vector2.ZERO
 var _respawn_gates := {}
+var _tip: Node
+var _tip_check := 0.0
+var _tip_gap := 0.0
+var _dark: Node2D
+var _dark_mat: ShaderMaterial
+var _collapse: Node2D
+var _collapse_wait := COLLAPSE_GRACE_SEC
+var _t := 0.0
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	title = Rooms.title(room_id)
+	kind = Rooms.kind(room_id)
 	difficulty = Rooms.difficulty_of(Liveforge.get_value("difficulty", "normal"))
 	tuning = Rooms.tuning_for(room_id, Liveforge.get_json("room_tuning", {}), difficulty)
 	var chosen := Rooms.layout_for(room_id, Liveforge.get_json("room_layouts", {}))
@@ -126,6 +176,11 @@ func _ready() -> void:
 			h.position = p
 			_world.add_child(h)
 			hearts.append(h)
+	for p in level.sprints:
+		var sp := SprintPotion.new()
+		sp.position = p
+		_world.add_child(sp)
+		sprints.append(sp)
 	player = PlayerScene.instantiate()
 	player.position = level.spawn
 	_world.add_child(player)
@@ -142,6 +197,14 @@ func _ready() -> void:
 	_world.add_child(fx)
 	_respawn_at = level.spawn
 	_respawn_gates = level.gate_state()
+	if kind == "dark":
+		_make_darkness()
+	elif kind == "collapse":
+		_collapse = Node2D.new()
+		_collapse.name = "Collapse"
+		_collapse.z_index = 30
+		_collapse.draw.connect(_draw_collapse)
+		add_child(_collapse)
 
 	camera = Camera2D.new()
 	add_child(camera)
@@ -152,7 +215,7 @@ func _ready() -> void:
 	hud.set_hp(player.max_hp, player.max_hp)
 	hud.set_crystals(0, crystals.size())
 	hud.set_room("Room %d · %s%s" % [room_number, title, "  ·  HARD" if difficulty == "hard" else ""])
-	if level.cols > C.COLS:
+	if level.cols > C.COLS or level.rows > C.ROWS:
 		var mm := Minimap.new()
 		mm.room = self
 		hud.add_child(mm)
@@ -181,6 +244,8 @@ func _spawn_enemies() -> void:
 				node = caster
 			"W":
 				node = _make_warden()
+			"G":
+				node = Ghost.new()
 		node.position = e["pos"]
 		node.set_meta("home", e["pos"])
 		node.set("level", level)
@@ -209,9 +274,13 @@ func _apply_tuning() -> void:
 # --- Loop -------------------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_t += delta
 	_update_shake(delta)
 	_update_camera(delta)
-	if state == State.EXITED:
+	_update_darkness()
+	if _collapse != null:
+		_collapse.queue_redraw()
+	if state == State.EXITED or _tip != null:
 		return
 	if started:
 		elapsed += delta
@@ -223,11 +292,18 @@ func _process(delta: float) -> void:
 		return
 	if state != State.PLAYING:
 		return
+	_tip_check -= delta
+	_tip_gap -= delta
+	if _tip_check <= 0.0 and _tip_gap <= 0.0:
+		_tip_check = 0.15
+		if _show_new_tips():
+			return
 	if not started and (player.last_input.length() > 0.2 or player.dash_pressed_once):
 		started = true
 	if started:
 		_grace = maxf(0.0, _grace - delta)
 		_wake_nearby()
+		_advance_collapse(delta)
 	_check_pickups()
 	_check_mechanics()
 	_check_portal()
@@ -237,11 +313,13 @@ func _process(delta: float) -> void:
 
 ## Wakes the enemies near the hero (all of them in a one-screen room).
 func _wake_nearby() -> void:
-	var one_screen := level.cols <= C.COLS
+	var one_screen := level.cols <= C.COLS and level.rows <= C.ROWS
+	var tall := level.rows > C.ROWS
 	for e in enemies:
 		if _woken.has(e):
 			continue
-		if one_screen or absf(e.position.x - player.position.x) < WAKE_PX:
+		var d: Vector2 = (e.get_meta("home", e.position) as Vector2) - player.position
+		if one_screen or (absf(d.x) < WAKE_PX and (not tall or absf(d.y) < WAKE_PY)):
 			_woken[e] = true
 			e.call("wake", maxf(0.4, _grace))
 
@@ -269,6 +347,13 @@ func _check_pickups() -> void:
 			hud.set_hp(player.hp, player.max_hp)
 			fx.burst(h.position + Vector2(0, -8), C.PINK, 12, 110.0, 0.4)
 			Sfx.play("heal")
+	for sp in sprints:
+		if not sp.collected and player.position.distance_to(sp.position) < SprintPotion.PICKUP_PX:
+			sp.collect()
+			player.sprint(SprintPotion.SECONDS)
+			fx.burst(sp.position + Vector2(0, -8), SprintPotion.GREEN, 14, 130.0, 0.45)
+			fx.text(player.position, "SPRINT!", SprintPotion.GREEN)
+			Sfx.play("boost", 1.3)
 
 
 ## Boost pads, levers, checkpoints and gates.
@@ -413,6 +498,9 @@ func _die() -> void:
 	_on_lever = level.lever_at(_respawn_at)
 	hud.set_hp(player.hp, player.max_hp)
 	fx.ring(_respawn_at, C.STONE_LIGHT, 30.0, 0.4)
+	if _collapse != null:
+		collapse_x = _collapse_limit(maxf(0.0, _respawn_at.x - 260.0))
+		_collapse_wait = COLLAPSE_GRACE_SEC
 	_update_camera(0.0, true)
 	state = State.PLAYING
 	player.controls_enabled = true
@@ -449,6 +537,7 @@ func _update_camera(delta: float, snap := false) -> void:
 		return
 	var width := level.bounds().size.x
 	var half := C.BASE_SIZE.x * 0.5
+	_update_camera_y(delta, snap)
 	if width <= C.BASE_SIZE.x:
 		view_x = width * 0.5
 	else:
@@ -462,7 +551,29 @@ func _update_camera(delta: float, snap := false) -> void:
 			target = focus + CAM_DEADZONE
 		target = clampf(target, half, width - half)
 		view_x = target if snap else lerpf(view_x, target, 1.0 - exp(-delta * CAM_FOLLOW))
-	camera.position = Vector2(roundf(view_x), level.bounds().get_center().y)
+		if _collapse != null:
+			# The crumbling edge stays at the left of the screen: the view is pushed along with it.
+			view_x = clampf(maxf(view_x, collapse_x + half - 40.0), half, width - half)
+	camera.position = Vector2(roundf(view_x), roundf(view_y))
+
+
+## Tall rooms follow the hero up and down too (same dead zone and look-ahead idea); others stay centred.
+func _update_camera_y(delta: float, snap: bool) -> void:
+	var height := level.bounds().size.y
+	var half := C.BASE_SIZE.y * 0.5 - 4.0
+	if height <= C.BASE_SIZE.y:
+		view_y = height * 0.5
+		return
+	var focus := player.position.y + clampf(player.velocity.y * CAM_LOOKAHEAD, -64.0, 64.0)
+	var target := view_y
+	if snap:
+		target = player.position.y
+	elif focus > view_y + CAM_DEADZONE_Y:
+		target = focus - CAM_DEADZONE_Y
+	elif focus < view_y - CAM_DEADZONE_Y:
+		target = focus + CAM_DEADZONE_Y
+	target = clampf(target, half, height - half)
+	view_y = target if snap else lerpf(view_y, target, 1.0 - exp(-delta * CAM_FOLLOW))
 
 
 func _update_shake(delta: float) -> void:
@@ -470,6 +581,191 @@ func _update_shake(delta: float) -> void:
 		return
 	_shake = maxf(0.0, _shake - delta * 1.8)
 	camera.offset = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake * _shake * 7.0
+
+
+# --- First-time tips ------------------------------------------------------------------------------------
+
+## What's new on screen right now: shows a "NEW!" card (freezing the room) and returns true if any.
+func _show_new_tips() -> bool:
+	if stats.is_empty() or _freeze > 0.0:
+		return false
+	if not stats.has("tips_seen") or not (stats["tips_seen"] is Array):
+		stats["tips_seen"] = []
+	if Tips.unseen(_visible_features(), stats["tips_seen"]).is_empty():
+		return false
+	var fresh := Tips.unseen(_visible_features(TIP_AHEAD_PX), stats["tips_seen"])
+	var show: Array[String] = []
+	for id in fresh:
+		if show.size() < Tips.MAX_ROWS:
+			show.append(id)
+			stats["tips_seen"].append(id)
+	_tip = Tips.new()
+	_tip.ids = show
+	_tip.closed.connect(_on_tip_closed)
+	add_child(_tip)
+	_world.process_mode = Node.PROCESS_MODE_DISABLED
+	level.process_mode = Node.PROCESS_MODE_DISABLED
+	return true
+
+
+func _on_tip_closed() -> void:
+	_tip = null
+	_tip_gap = TIP_GAP_SEC
+	level.process_mode = Node.PROCESS_MODE_INHERIT
+	if _freeze <= 0.0:
+		_world.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Tip ids for the kind of room and everything inside the camera view (plus `ahead` px around it).
+func _visible_features(ahead := 0.0) -> Array:
+	var out: Array = []
+	if kind != "wide":
+		out.append(kind)
+	var view := Rect2(view_x - C.BASE_SIZE.x * 0.5, view_y - C.BASE_SIZE.y * 0.5, C.BASE_SIZE.x, C.BASE_SIZE.y).grow(ahead - 20.0)
+	if kind == "dark":
+		view = Rect2(player.position - Vector2.ONE * float(tuning["vision_px"]), Vector2.ONE * float(tuning["vision_px"]) * 2.0).grow(ahead * 0.5)
+	for e in enemies:
+		if view.has_point(e.position):
+			var script: Script = e.get_script()
+			if script == Bat:
+				out.append("bat")
+			elif script == Slime:
+				out.append("slime")
+			elif script == Caster:
+				out.append("caster")
+			elif script == Ghost:
+				out.append("ghost")
+			elif e == warden:
+				out.append("warden")
+	for r in level.timed:
+		if view.has_point(r.get_center()):
+			out.append("spikes")
+			break
+	for h in hearts:
+		if not h.collected and view.has_point(h.position):
+			out.append("heart")
+			break
+	for sp in sprints:
+		if not sp.collected and view.has_point(sp.position):
+			out.append("sprint")
+			break
+	for cell: Vector2i in level.boosts:
+		if view.has_point(level.cell_center(cell)):
+			out.append("boost")
+			break
+	for g in level.gates:
+		if view.has_point(level.cell_center(g["cell"])):
+			out.append("gate")
+			break
+	for cell in level.levers:
+		if view.has_point(level.cell_center(cell)):
+			out.append("gate")
+			break
+	for p in level.checkpoints:
+		if view.has_point(p):
+			out.append("checkpoint")
+			break
+	return out
+
+
+# --- Darkness ---------------------------------------------------------------------------------------------
+
+## Dark rooms: a world-space veil with a soft hole around the hero. Crystals, the portal, bolts, sparks
+## and ghosts are drawn above it, so they glow in the dark.
+func _make_darkness() -> void:
+	_dark = Node2D.new()
+	_dark.name = "Darkness"
+	_dark.z_index = 30
+	_dark_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = DARK_SHADER
+	_dark_mat.shader = sh
+	_dark.material = _dark_mat
+	var area := level.bounds().grow(480.0)
+	_dark.draw.connect(func() -> void: _dark.draw_rect(area, Color.WHITE))
+	add_child(_dark)
+	for c in crystals:
+		c.z_index = 35
+	portal.z_index = 35
+	_bolts.z_index = 36
+	fx.z_index = 37
+	for e in enemies:
+		if e.get_script() == Ghost:
+			e.z_index = 35
+
+
+func _update_darkness() -> void:
+	if _dark_mat == null:
+		return
+	var r := float(tuning["vision_px"]) * (1.0 + 0.025 * sin(_t * 9.0) + 0.015 * sin(_t * 23.0))
+	_dark_mat.set_shader_parameter("center", player.position + Vector2(0, -8))
+	_dark_mat.set_shader_parameter("radius", r)
+	# The minimap fills in what the torch has lit.
+	var reach := int(ceil(float(tuning["vision_px"]) * 0.7 / C.CELL))
+	var at := level.world_to_cell(player.position)
+	for y in range(at.y - reach, at.y + reach + 1):
+		for x in range(at.x - reach, at.x + reach + 1):
+			explored[Vector2i(x, y)] = true
+
+
+# --- Collapse ---------------------------------------------------------------------------------------------
+
+func _advance_collapse(delta: float) -> void:
+	if _collapse == null:
+		return
+	if _collapse_wait > 0.0:
+		_collapse_wait -= delta
+		return
+	collapse_x = _collapse_limit(collapse_x + float(tuning["collapse_speed"]) * delta)
+	_shake = maxf(_shake, 0.12)
+	if player.position.x < collapse_x + 10.0 and not player.dead:
+		player.crush()
+		hits += 1
+		hud.set_hp(0, player.max_hp)
+		Sfx.play("slam")
+		_shake = 1.0
+		fx.burst(player.position + Vector2(0, -8), C.STONE_LIGHT, 24, 180.0, 0.6, 3.0)
+		_die()
+
+
+## The front never passes a crystal still to collect (so a missed one is never lost for good).
+func _collapse_limit(x: float) -> float:
+	for c in crystals:
+		if not c.collected:
+			x = minf(x, c.position.x - COLLAPSE_CRYSTAL_GAP)
+	return maxf(x, 0.0)
+
+
+func _draw_collapse() -> void:
+	var b := level.bounds()
+	var edge := collapse_x
+	if edge <= 0.0:
+		return
+	# The void, a jagged crumbling edge, and rocks tumbling off it.
+	_collapse.draw_rect(Rect2(b.position.x - 480.0, b.position.y - 480.0, edge + 480.0, b.size.y + 960.0), Color(0.03, 0.02, 0.05))
+	var pts := PackedVector2Array()
+	var step := 16.0
+	var y := b.position.y - 32.0
+	while y <= b.end.y + 32.0:
+		var jag := 10.0 * sin(y * 0.21 + _t * 3.0) + 6.0 * sin(y * 0.53 - _t * 5.0)
+		pts.append(Vector2(edge + jag, y))
+		y += step
+	pts.append(Vector2(edge - 60.0, b.end.y + 32.0))
+	pts.append(Vector2(edge - 60.0, b.position.y - 32.0))
+	# A red danger glow just ahead of the edge, pulsing.
+	var pulse := 0.5 + 0.5 * sin(_t * 7.0)
+	for i in 5:
+		_collapse.draw_rect(Rect2(edge + 6.0 + i * 10.0, b.position.y - 480.0, 10.0, b.size.y + 960.0), Color(C.RED, (0.16 - i * 0.03) * (0.7 + 0.3 * pulse)))
+	_collapse.draw_colored_polygon(pts, Color(0.03, 0.02, 0.05))
+	for i in pts.size() - 3:
+		_collapse.draw_line(pts[i], pts[i + 1], C.INK, 7.0)
+		_collapse.draw_line(pts[i], pts[i + 1], C.RED if i % 3 == 0 else C.SAND_DARK, 3.0)
+	for i in 14:
+		var k := fposmod(_t * 0.9 + i * 0.137, 1.0)
+		var rx := edge - 6.0 + fposmod(i * 37.0, 30.0) - 15.0 * k
+		var ry := b.position.y + fposmod(i * 71.0, b.size.y) + k * 60.0
+		var sz := 3.0 + float(i % 3) * 2.0
+		_collapse.draw_rect(Rect2(rx, ry, sz, sz), Color(C.STONE if i % 2 else C.SAND_DARK, 1.0 - k))
 
 
 # --- Live tuning ----------------------------------------------------------------------------------------

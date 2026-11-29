@@ -128,7 +128,7 @@ FEATURES: list[dict[str, Any]] = [
     {
         "name": "room_order",
         "type": "STANDARD",
-        "initial_value": json.dumps(["hall", "gallery", "keep"]),
+        "initial_value": json.dumps(["hall", "gallery", "keep", "spire", "dark", "collapse"]),
         "default_enabled": True,
         "description": "JSON list of the rooms after room 1. Reorder them, or remove one as a kill switch (takes effect at the next room).",
     },

@@ -1,9 +1,13 @@
 extends GutTest
-## Plays the real wide rooms headless (enemies held asleep) to check what the layout tests can't:
-## the camera scrolls with the hero, boost pads launch him, a lever flips the gates, a checkpoint
-## becomes the respawn point, and a death restores the gates as they were at that checkpoint.
+## Plays the real rooms headless (enemies held asleep) to check what the layout tests can't: the
+## camera scrolls with the hero (sideways, and up in the tall Spire), boost pads launch him, a lever
+## flips the gates, a checkpoint becomes the respawn point (restoring the gates), a sprint potion
+## speeds him up, the Collapse kills but waits at a missed crystal, the Blackout lights only around
+## him, and something new on screen freezes the room for a short "NEW!" card.
 
 const NewRoom := preload("res://demo/patch_day/room.gd")
+const Tips := preload("res://demo/patch_day/tips.gd")
+const Progress := preload("res://demo/patch_day/progress.gd")
 const InputSetup := preload("res://demo/patch_day/input_setup.gd")
 
 
@@ -79,6 +83,72 @@ func test_lever_flips_gates_and_a_checkpoint_restores_them_after_a_death() -> vo
 	assert_true(r.level.is_wall(portal_gate), "gates went back to how they were at the checkpoint")
 	assert_false(r.level.is_wall(entrance))
 	assert_eq(r.player.hp, r.player.max_hp)
+
+
+func test_tall_room_camera_climbs_with_the_hero() -> void:
+	var r := _room("spire")
+	await wait_frames(2)
+	_calm(r)
+	var bottom := r.view_y
+	assert_gt(bottom, 600.0, "starts at the bottom of the tower")
+	_put(r, Vector2i(9, 2))
+	await wait_seconds(1.5)
+	assert_almost_eq(r.view_y, 176.0, 1.0, "clamped at the top floor")
+
+
+func test_sprint_potion_speeds_the_hero_up_and_comes_back() -> void:
+	var r := _room("spire")
+	await wait_frames(2)
+	_calm(r)
+	var potion: Node2D = r.sprints[0]
+	r.player.global_position = potion.position
+	await wait_frames(3)
+	assert_true(r.player.is_sprinting(), "drinking it starts a sprint")
+	assert_true(potion.collected)
+	await wait_seconds(0.3)
+	assert_true(r.player.is_sprinting())
+
+
+func test_collapse_kills_but_never_swallows_a_crystal_still_to_collect() -> void:
+	var r := _room("collapse")
+	await wait_frames(2)
+	_calm(r)
+	r.set("_collapse_wait", 0.0)
+	var first: Node2D = r.crystals[0]
+	_put(r, Vector2i(40, 5))
+	await wait_seconds(1.0)
+	assert_gt(r.collapse_x, 10.0, "the front moves")
+	r.collapse_x = 5000.0
+	r.call("_advance_collapse", 0.0)
+	assert_almost_eq(r.collapse_x, first.position.x - NewRoom.COLLAPSE_CRYSTAL_GAP, 0.5, "it waits short of the missed crystal")
+	_put(r, Vector2i(2, 5))
+	r.call("_advance_collapse", 0.016)
+	assert_eq(r.deaths, 1, "touching the collapse is fatal")
+
+
+func test_dark_room_lights_only_around_the_hero() -> void:
+	var r := _room("dark")
+	await wait_frames(3)
+	assert_not_null(r.get("_dark"), "a darkness veil")
+	assert_true(r.explored.has(r.level.world_to_cell(r.player.position)), "the torch maps where you stand")
+	assert_false(r.explored.has(Vector2i(55, 5)), "but not the far end")
+
+
+func test_new_things_get_a_short_tip_once() -> void:
+	assert_eq(Tips.unseen(["bat", "boost", "bat", "nonsense"], []), ["bat", "boost"] as Array[String])
+	assert_eq(Tips.unseen(["bat", "boost"], ["bat"]), ["boost"] as Array[String])
+	var r := NewRoom.new()
+	r.room_id = "hall"
+	r.stats = Progress.blank()
+	r.stats["tips_seen"] = []
+	add_child_autofree(r)
+	await wait_frames(4)
+	assert_not_null(r.get("_tip"), "something new on screen: the room shows a card")
+	assert_eq(r.get("_world").process_mode, Node.PROCESS_MODE_DISABLED, "and freezes while it's up")
+	assert_true((r.stats["tips_seen"] as Array).has("bat"))
+	await wait_seconds(Tips.BASE_SEC + Tips.PER_ROW_SEC * 3.0 + 0.3)
+	assert_null(r.get("_tip"), "it closes by itself")
+	assert_eq(r.get("_world").process_mode, Node.PROCESS_MODE_INHERIT, "and the room runs again")
 
 
 func test_enemies_wake_only_near_the_hero() -> void:

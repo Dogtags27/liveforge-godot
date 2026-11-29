@@ -10,7 +10,9 @@ const TILE := 16
 const COLS := 20
 ## Rooms after room 1 may be wider than the screen (the camera scrolls with the hero), up to this.
 const MAX_COLS := 80
+## One screen of rows; a room may be taller (up to MAX_ROWS) and then scrolls up and down too.
 const ROWS := 11
+const MAX_ROWS := 33
 ## Screen position of world (0, 0): the 640x352 room is centred vertically in 640x360.
 const SCREEN_OFFSET := Vector2(0, 4)
 

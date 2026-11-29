@@ -157,11 +157,14 @@ func _begin_run() -> void:
 	_play_story("intro", _start_room)
 
 
-## Shows a story chapter the first time on this device (if `story_enabled`), then calls `then`.
+## Shows a story chapter (if `story_enabled`), then calls `then`. The chapters between rooms and the
+## ending play on every run (SKIP is always on screen); the intro before room 1 plays once per device,
+## because room 1 hosts the onboarding experiment.
 func _play_story(chapter: String, then: Callable) -> void:
 	_clear_screen()
+	var first_time := Progress.first_time_story(_stats, chapter)
 	if not Liveforge.is_enabled("story_enabled", true) or not Story.has_chapter(chapter) \
-			or not Progress.first_time_story(_stats, chapter):
+			or (chapter == "intro" and not first_time):
 		then.call()
 		return
 	Progress.save_stats(_stats)
@@ -309,6 +312,7 @@ func _start_new_room(id: String, number: int) -> void:
 	var r := NewRoom.new()
 	r.room_id = id
 	r.room_number = number
+	r.stats = _stats
 	r.completed.connect(func(seconds: float, deaths: int, crystals: int) -> void:
 		_on_new_room_completed(r, id, number, seconds, deaths, crystals))
 	r.player_died.connect(func(_d: int) -> void: Liveforge.track("death", number))

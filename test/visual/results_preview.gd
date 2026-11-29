@@ -2,9 +2,9 @@ extends Node
 ## Visual QA for Patch Day's overlay screens without playing. Capture with movie maker:
 ##   godot --path . --write-movie out/frame.png --quit-after 240 res://test/visual/results_preview.tscn -- <mode>
 ## Modes:
-##   --run            the end-of-run results (4 rooms, hard mode)
+##   --run            the end-of-run results (all 7 rooms, hard mode)
 ##   --clear          the ROOM CLEARED card (2 of 3 stars, new best)
-##   --story=<id>     a story chapter from story.json (intro, hall, gallery, keep, ending)
+##   --story=<id>     a story chapter from story.json (intro, hall, gallery, keep, spire, dark, collapse, ending)
 ##   (none)           a single-room results card
 ## Add `-- --liveforge-env-key=<Playtest key> --liveforge-trait=local_day=20785` to see the live event.
 
@@ -57,6 +57,9 @@ func _ready() -> void:
 			{"number": 2, "title": "Bat Lanes", "seconds": 21.4, "deaths": 1, "crystals": 2, "stars": 2},
 			{"number": 3, "title": "The Gallery", "seconds": 18.9, "deaths": 0, "crystals": 3, "stars": 3},
 			{"number": 4, "title": "Warden's Keep", "seconds": 27.2, "deaths": 2, "crystals": 2, "stars": 1},
+			{"number": 5, "title": "The Spire", "seconds": 88.1, "deaths": 4, "crystals": 5, "stars": 1},
+			{"number": 6, "title": "The Blackout", "seconds": 102.5, "deaths": 3, "crystals": 5, "stars": 2},
+			{"number": 7, "title": "The Collapse", "seconds": 41.9, "deaths": 6, "crystals": 4, "stars": 2},
 		]
 		r.difficulty = "hard"
 		r.best_score = true

@@ -77,8 +77,8 @@ func test_sequence_follows_room_order_safely() -> void:
 	assert_eq(Rooms.sequence(["keep", "hall"]), ["keep", "hall"] as Array[String], "reordered")
 	assert_eq(Rooms.sequence(["hall", "HALL", "nope", " gallery "]), ["hall", "gallery"] as Array[String], "dupes, unknowns, case, spaces")
 	assert_eq(Rooms.sequence([]), [] as Array[String], "empty list = no new rooms (kill switch)")
-	assert_eq(Rooms.sequence("garbage"), ["hall", "gallery", "keep"] as Array[String], "not a list → default order")
-	assert_eq(Rooms.sequence(null), ["hall", "gallery", "keep"] as Array[String])
+	assert_eq(Rooms.sequence("garbage"), ["hall", "gallery", "keep", "spire", "dark", "collapse"] as Array[String], "not a list → default order")
+	assert_eq(Rooms.sequence(null), ["hall", "gallery", "keep", "spire", "dark", "collapse"] as Array[String])
 
 
 func test_layout_override_used_only_when_valid() -> void:
@@ -146,8 +146,9 @@ func test_level_reads_markers() -> void:
 
 
 func test_wide_layouts_and_width_limits() -> void:
-	for id: String in Rooms.ROOMS:
+	for id: String in ["hall", "gallery", "keep"]:
 		assert_eq((Rooms.ROOMS[id]["layout"][0] as String).length(), 60, id)
+	assert_eq((Rooms.ROOMS["collapse"]["layout"][0] as String).length(), 80, "the collapse runs four screens")
 	var too_wide := []
 	var too_narrow := []
 	for y in 11:
@@ -183,8 +184,9 @@ func test_built_in_layouts_never_trap_the_player() -> void:
 	for id: String in Rooms.ROOMS:
 		var rows: Array = Rooms.ROOMS[id]["layout"]
 		var cols := (rows[0] as String).length()
+		var height := rows.size()
 		var start := Vector3i(-1, -1, 0)
-		for y in 11:
+		for y in height:
 			var at := (rows[y] as String).find("P")
 			if at >= 0:
 				start = Vector3i(at, y, 0)
@@ -197,7 +199,7 @@ func test_built_in_layouts_never_trap_the_player() -> void:
 					forward[m] = true
 					queue.append(m)
 		var reverse := {}
-		for y in 11:
+		for y in height:
 			for x in cols:
 				for g in 2:
 					var n := Vector3i(x, y, g)
@@ -205,7 +207,7 @@ func test_built_in_layouts_never_trap_the_player() -> void:
 						if not reverse.has(m):
 							reverse[m] = []
 						reverse[m].append(n)
-		for y in 11:
+		for y in height:
 			for x in cols:
 				var ch := (rows[y] as String)[x]
 				if ch != "C" and ch != "O":
@@ -234,7 +236,7 @@ func _moves(rows: Array, n: Vector3i) -> Array[Vector3i]:
 	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var x := n.x + d.x
 		var y := n.y + d.y
-		if x < 0 or y < 0 or y >= 11 or x >= (rows[0] as String).length():
+		if x < 0 or y < 0 or y >= rows.size() or x >= (rows[0] as String).length():
 			continue
 		var ch := (rows[y] as String)[x]
 		if ch == "#" or ch == "b" or (ch == "D" and n.z == 0) or (ch == "d" and n.z == 1):
@@ -285,6 +287,31 @@ func test_pads_levers_and_checkpoints_are_found() -> void:
 	assert_eq(level.checkpoint_at(level.cell_center(Vector2i(5, 1)) + Vector2(6, 4)), 0)
 	assert_eq(level.checkpoint_at(level.cell_center(Vector2i(6, 1))), -1)
 	level.free()
+
+
+func test_new_rooms_try_other_kinds_of_map() -> void:
+	assert_eq(Rooms.kind("hall"), "wide")
+	assert_eq(Rooms.kind("spire"), "tall")
+	assert_eq(Rooms.kind("dark"), "dark")
+	assert_eq(Rooms.kind("collapse"), "collapse")
+	var spire := Level.new(Rooms.ROOMS["spire"]["layout"])
+	assert_eq(spire.rows, 33, "eight floors high")
+	assert_eq(spire.bounds().size.y, 33.0 * 32.0)
+	assert_eq(spire.sprints.size(), 2)
+	assert_true(spire.enemies.any(func(e: Dictionary) -> bool: return e["kind"] == "G"), "ghosts")
+	spire.free()
+	var too_tall := (Rooms.ROOMS["spire"]["layout"] as Array).duplicate()
+	too_tall.insert(5, "#..................#")
+	assert_string_contains(Rooms.validate_layout(too_tall), "11 to 33 rows")
+
+
+func test_new_rooms_carry_tougher_numbers_that_flagsmith_can_still_override() -> void:
+	assert_eq(Rooms.tuning_for("spire", {}, "normal")["bat_speed"], 150.0, "the room's own number")
+	assert_eq(Rooms.tuning_for("spire", {"spire": {"bat_speed": 90}}, "normal")["bat_speed"], 90.0, "room_tuning still wins")
+	assert_eq(Rooms.tuning_for("hall", {}, "normal")["bat_speed"], 120.0, "older rooms keep the defaults")
+	assert_eq(Rooms.tuning_for("dark", {}, "normal")["vision_px"], 112.0)
+	assert_almost_eq(float(Rooms.tuning_for("dark", {}, "hard")["vision_px"]), 112.0 * 0.85, 1e-6, "hard mode dims the torch")
+	assert_eq(Rooms.tuning_for("collapse", {"collapse": {"collapse_speed": 9999}}, "normal")["collapse_speed"], 220.0, "clamped")
 
 
 func test_score_uses_event_multiplier() -> void:
