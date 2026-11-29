@@ -25,7 +25,7 @@ Two paths. **A** gets human players in about 15 minutes, using this laptop as th
 - **Uptime:** the laptop and the tunnel must stay on.
 - **URL changes:** a restarted tunnel gets a new URL, so re-run steps 3 and 4.
 - **Experiment:** players land in Development, where the Track 1 experiment is still running. Record the video and press **Ship winner → Keep control** only after the human cohort has played, because `complete` ends enrolment.
-- **Rollout:** half of the human players get rooms 2–4 (`new_rooms_rollout` is 50%). To give everyone the new rooms, set that segment to 100% in the dashboard; no rebuild is needed.
+- **Rollout:** a fresh bootstrap gives half of the players rooms 2–4 (`new_rooms_rollout` at 50%). The public demo runs it at 100%, so every player gets the new rooms, and the Live Ops dashboard's Reset returns it to 100%. Change it in the dashboard; no rebuild is needed.
 
 ## B. Durable: a small server + a domain
 

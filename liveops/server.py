@@ -46,7 +46,7 @@ CONTROLS = {
     "heart_pickups": {"kind": "enabled", "feature": "heart_pickups", "default": True, "label": "Heart potions"},
     "story_enabled": {"kind": "enabled", "feature": "story_enabled", "default": True, "label": "Story slides"},
     "difficulty": {"kind": "value", "feature": "difficulty", "type": "choice", "choices": ["normal", "hard"], "default": "normal", "label": "Difficulty (everyone)"},
-    "new_rooms_rollout": {"kind": "rollout", "segment": "new_rooms_rollout", "min": 0, "max": 100, "default": 50, "label": "New rooms rollout %"},
+    "new_rooms_rollout": {"kind": "rollout", "segment": "new_rooms_rollout", "min": 0, "max": 100, "default": 100, "label": "New rooms rollout %"},
     "bat_speed": {"kind": "tuning", "room": "hall", "field": "bat_speed", "min": 40, "max": 300, "default": 120, "label": "Bat speed"},
     "fire_interval": {"kind": "tuning", "room": "gallery", "field": "fire_interval", "min": 0.8, "max": 5.0, "default": 2.2, "label": "Caster fire interval (s)"},
     "burst_count": {"kind": "tuning", "room": "keep", "field": "burst_count", "min": 0, "max": 16, "default": 8, "label": "Warden bolt ring"},
