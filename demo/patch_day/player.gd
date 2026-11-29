@@ -1,7 +1,9 @@
 extends CharacterBody2D
 ## Patch Day player: smooth top-down movement, a dash with i-frames and cooldown, 3 HP with a short
-## invulnerability after each hit. `speed` is live-tuned: player.tscn binds it to the `player_speed`
-## flag via metadata/_liveforge_bindings, so read it every frame (never cache it).
+## invulnerability after each hit. Boost pads (level.gd ">" / "<") launch him along their lane: the
+## room calls boost() while he stands on one; he can still steer across it, never against it.
+## `speed` is live-tuned: player.tscn binds it to the `player_speed` flag via
+## metadata/_liveforge_bindings, so read it every frame (never cache it).
 
 signal dashed
 
@@ -24,6 +26,8 @@ void fragment() {
 @export var dash_cooldown := 0.7
 @export var invuln_time := 1.0
 @export var max_hp := 3
+## How long a boost carries on after the hero leaves the pad (seconds).
+@export var boost_hold := 0.2
 
 var hp := 3
 var dash_enabled := true
@@ -35,6 +39,9 @@ var dash_pressed_once := false
 var moved_distance := 0.0
 var dead := false
 
+var boost_speed := 480.0
+var _boost_left := 0.0
+var _boost_dir := Vector2.RIGHT
 var _dash_left := -1.0
 var _dash_cd := 0.0
 var _dash_dir := Vector2.RIGHT
@@ -76,6 +83,21 @@ func is_dashing() -> bool:
 	return _dash_left > 0.0
 
 
+func is_boosting() -> bool:
+	return _boost_left > 0.0
+
+
+## Called every frame the hero stands on a boost pad. Returns true when a new boost starts.
+func boost(dir: Vector2, strength: float) -> bool:
+	if dead:
+		return false
+	var fresh := _boost_left <= 0.0 or dir != _boost_dir
+	_boost_dir = dir
+	boost_speed = strength
+	_boost_left = boost_hold
+	return fresh
+
+
 func dash_ready() -> bool:
 	return dash_enabled and _dash_cd <= 0.0 and not is_dashing()
 
@@ -106,6 +128,7 @@ func respawn(at: Vector2) -> void:
 	_invuln = 1.4
 	_dash_left = -1.0
 	_dash_cd = 0.0
+	_boost_left = 0.0
 	_flash = 0.0
 
 
@@ -132,7 +155,17 @@ func _physics_process(delta: float) -> void:
 		_ghost_timer -= delta
 		if _ghost_timer <= 0.0:
 			_ghost_timer = 0.03
-			_spawn_ghost()
+			_spawn_ghost(C.CYAN)
+	elif _boost_left > 0.0 and not dead:
+		_dash_left = maxf(_dash_left - delta, -1.0)
+		_boost_left -= delta
+		# Along the lane at boost speed; across it, the hero's own speed.
+		var side := input - _boost_dir * input.dot(_boost_dir)
+		velocity = velocity.move_toward(_boost_dir * boost_speed + side * speed, accel * 3.0 * delta)
+		_ghost_timer -= delta
+		if _ghost_timer <= 0.0:
+			_ghost_timer = 0.05
+			_spawn_ghost(C.GOLD)
 	else:
 		_dash_left = maxf(_dash_left - delta, -1.0)
 		var target := input * speed if _stun <= 0.0 else Vector2.ZERO
@@ -188,13 +221,13 @@ func _start_dash(input: Vector2) -> void:
 	dashed.emit()
 
 
-func _spawn_ghost() -> void:
+func _spawn_ghost(tint := C.CYAN) -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
 	var g := C.make_tile_sprite(C.T_PLAYER, 2.0)
 	g.flip_h = _sprite.flip_h
-	g.modulate = Color(C.CYAN, 0.55)
+	g.modulate = Color(tint, 0.55)
 	g.z_index = -1
 	parent.add_child(g)
 	g.global_position = global_position + _sprite.position

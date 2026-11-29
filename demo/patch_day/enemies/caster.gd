@@ -1,7 +1,8 @@
 extends Node2D
 ## Caster: stays put. When it can see you and its cooldown is over, it glows and aims for WINDUP_SEC
 ## (a red line shows where), then fires one bolt at where you were. Walls and pillars block both its
-## sight and its bolts. Fire rate: room_tuning.fire_interval.
+## sight and its bolts. It only aims at targets within RANGE_PX (about a screen), so in wide rooms
+## nothing shoots from off-screen. Fire rate: room_tuning.fire_interval.
 
 signal windup_started
 signal fired(origin: Vector2, direction: Vector2)
@@ -11,6 +12,7 @@ const Level := preload("res://demo/patch_day/level.gd")
 const T_CASTER := 111
 const TOUCH_PX := 15.0
 const WINDUP_SEC := 0.6
+const RANGE_PX := 400.0
 
 var fire_interval := 2.2
 ## Staggers casters so they don't fire in unison (set by the room).
@@ -75,7 +77,7 @@ func _process(delta: float) -> void:
 			fired.emit(global_position + _aim * 12.0 + Vector2(0, -8), _aim)
 		return
 	_cd -= delta
-	if _cd <= 0.0 and level.segment_clear(global_position, tp, 3.0):
+	if _cd <= 0.0 and global_position.distance_to(tp) < RANGE_PX and level.segment_clear(global_position, tp, 3.0):
 		_windup = WINDUP_SEC
 		_aim = (tp - global_position).normalized()
 		windup_started.emit()

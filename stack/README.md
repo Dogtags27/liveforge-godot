@@ -56,7 +56,7 @@ Seeded flags (in all three environments):
 | `live_event` | standard | disabled; JSON content switched on by the `live_event_window` segment |
 | `new_rooms` | standard | **disabled**: rooms 2–4 are a staged rollout, switched on by the `new_rooms_rollout` and `testers` segments |
 | `room_order` | standard | enabled, `["hall", "gallery", "keep"]`. Reorder, or remove a room as a kill switch |
-| `room_layouts` | standard | enabled, `{}`. `{"hall": [11 rows of 20 characters]}` replaces a map; invalid layouts are ignored |
+| `room_layouts` | standard | enabled, `{}`. `{"hall": [11 rows of 20 to 80 characters]}` replaces a map (wider than 20 scrolls); invalid layouts are ignored |
 | `room_tuning` | standard | enabled, JSON enemy speeds, fire interval and burst size per room, applied live |
 | `difficulty` | standard | enabled, `"normal"`; `"hard"` for the `veterans` segment |
 | `heart_pickups` | standard | enabled |

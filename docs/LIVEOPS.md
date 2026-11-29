@@ -10,8 +10,8 @@ Everything below changes from the Flagsmith dashboard while people play, with no
 |---|---|---|
 | Rooms 2–4 reach 50% of players first; the team always sees them | `new_rooms`, off by default. Segments `new_rooms_rollout` (percentage split 50) and `testers` (`cohort` in `dev,preview`) turn it on | 94 of 200 test identities in the rollout; testers always in |
 | Pull a broken room, or reorder rooms mid-run | `room_order` JSON, re-read at every room transition | live: `["keep","hall"]` skipped The Gallery |
-| Ship a new map | `room_layouts` JSON (11 × 20 characters). It is validated: borders, one start and one portal, every crystal reachable. A bad layout falls back to the built-in one | live: a dashboard layout replaced Bat Lanes |
-| Tune enemies while someone is in the room | `room_tuning` JSON, clamped to safe ranges, with an in-game patch note | live: fire interval 2.2 → 1 s reached a running room in about 1 s |
+| Ship a new map | `room_layouts` JSON: 11 rows of 20 to 80 characters (wider than 20 scrolls with the hero). It is validated: borders, one start and one portal, every crystal reachable (boost pads are one-way), and a reachable lever for any gates. A bad layout falls back to the built-in one | live: a dashboard layout replaced Bat Lanes |
+| Tune enemies (and boost pads) while someone is in the room | `room_tuning` JSON, clamped to safe ranges, with an in-game patch note | live: fire interval 2.2 → 1 s reached a running room in about 1 s |
 | Returning players get hard mode | `difficulty`; the `veterans` segment matches trait `runs_completed` ≥ 1, which the game sends after a full run | live: the second run came back "hard" |
 | Heart potions on or off | `heart_pickups` | unit tests |
 | Home-screen splash lines | `splash_texts` JSON. Lines that would teach room 1 (goal or control words) are dropped | unit tests |

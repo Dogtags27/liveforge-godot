@@ -29,6 +29,7 @@ The judge account can view everything and change flag values, but can't delete a
 - **A one-command self-hosted Flagsmith** in [`stack/`](stack/): run it on your laptop with `docker compose up`, or on a server (see [stack/README.md](stack/README.md)).
 - ***Patch Day*:** a small demo game where everything is live-ops.
   - Four rooms: room 1 is the experiment; rooms 2–4 are a staged rollout, with a kill switch, live layouts, live tuning and hard mode for veterans.
+  - Rooms 2–4 run three screens wide. The camera scrolls with the knight through chambers of boost pads, gates you open and shut with levers, and checkpoints.
   - Story slides with voices, and it plays on phones.
 - **[`flagsmith-prove-it`](skills/flagsmith-prove-it/):** an Agent Skill that takes a coding agent from a hypothesis to a decided experiment with the Flagsmith CLI.
 
@@ -63,7 +64,7 @@ Liveforge.track("level_1_complete")                              # conversion ev
   - With no skill, the agent served the test variant before the experiment started.
   - Details: [docs/TRACK4_SKILL.md](docs/TRACK4_SKILL.md).
 - **Track 3: verified on every push.** CI starts the real self-hosted Flagsmith, runs headless Godot against it, and checks the public API only exposes what games need.
-  - The addon has 106 unit tests.
+  - The project has 116 unit tests.
   - What Flagsmith powers in *Patch Day*: [docs/LIVEOPS.md](docs/LIVEOPS.md).
 
 ## Repo map

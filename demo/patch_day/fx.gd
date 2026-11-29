@@ -1,10 +1,13 @@
 extends Node2D
-## Tiny pixel-particle system (bursts and rings) drawn in one _draw call. Capped, allocation-light.
+## Tiny pixel-particle system (bursts, rings and floating words) drawn in one _draw call. Capped,
+## allocation-light.
 
+const C := preload("res://demo/patch_day/pd_const.gd")
 const MAX_PARTICLES := 400
 
 var _p: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
+var _texts: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 
 
@@ -28,8 +31,13 @@ func ring(pos: Vector2, color: Color, radius := 28.0, life := 0.35) -> void:
 	_rings.append({"pos": pos, "color": color, "radius": radius, "life": life, "max": life})
 
 
+## A short word that floats up from `pos` and fades ("CHECKPOINT", "GATES OPEN").
+func text(pos: Vector2, words: String, color: Color, life := 1.1) -> void:
+	_texts.append({"pos": pos, "text": words, "color": color, "life": life, "max": life})
+
+
 func _process(delta: float) -> void:
-	if _p.is_empty() and _rings.is_empty():
+	if _p.is_empty() and _rings.is_empty() and _texts.is_empty():
 		return
 	var keep: Array[Dictionary] = []
 	for p in _p:
@@ -45,6 +53,12 @@ func _process(delta: float) -> void:
 		if r["life"] > 0.0:
 			keep_r.append(r)
 	_rings = keep_r
+	var keep_t: Array[Dictionary] = []
+	for t in _texts:
+		t["life"] -= delta
+		if t["life"] > 0.0:
+			keep_t.append(t)
+	_texts = keep_t
 	queue_redraw()
 
 
@@ -59,3 +73,12 @@ func _draw() -> void:
 		var s: float = p["size"]
 		var pos: Vector2 = p["pos"]
 		draw_rect(Rect2(pos.round() - Vector2(s, s) * 0.5, Vector2(s, s)), Color(c, a))
+	var font := ThemeDB.fallback_font
+	for t in _texts:
+		var k: float = 1.0 - t["life"] / t["max"]
+		var words: String = t["text"]
+		var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var at: Vector2 = (t["pos"] + Vector2(-w * 0.5, -24.0 - 16.0 * k)).round()
+		var a := clampf((1.0 - k) * 2.5, 0.0, 1.0)
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 4, Color(C.INK, a))
+		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(t["color"], a))

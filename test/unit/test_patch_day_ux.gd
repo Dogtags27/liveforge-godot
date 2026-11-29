@@ -22,11 +22,11 @@ func test_star_rules() -> void:
 
 
 func test_par_times_tunable_and_clamped() -> void:
-	assert_eq(Rooms.par_for("hall", {}), 32.0)
+	assert_eq(Rooms.par_for("hall", {}), 55.0)
 	assert_eq(Rooms.par_for(Rooms.ROOM_1_ID, {}), Rooms.ROOM_1_PAR)
 	assert_eq(Rooms.par_for("hall", {"hall": {"par_time": 25}}), 25.0, "room_tuning.par_time from Flagsmith")
 	assert_eq(Rooms.par_for("hall", {"hall": {"par_time": 9999}}), Rooms.PAR_MAX)
-	assert_eq(Rooms.par_for("hall", {"hall": {"par_time": "soon"}}), 32.0, "non-numbers ignored")
+	assert_eq(Rooms.par_for("hall", {"hall": {"par_time": "soon"}}), 55.0, "non-numbers ignored")
 
 
 func test_progress_records_rooms_and_runs() -> void:

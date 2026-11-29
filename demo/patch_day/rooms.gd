@@ -6,7 +6,8 @@ extends RefCounted
 ##   new_rooms     bool  staged rollout: off by default, on for the `new_rooms_rollout` segment (50% of
 ##                       identities) and the `testers` segment (cohort dev / preview)
 ##   room_order    JSON  ["hall", "gallery", "keep"]: reorder, or drop a room as a kill switch
-##   room_layouts  JSON  {"hall": [20 x 11 rows]}: replace a map live; invalid layouts are ignored
+##   room_layouts  JSON  {"hall": [11 rows of 20 to 80 characters]}: replace a map live; invalid
+##                       layouts are ignored. Wider than 20 scrolls (the camera follows the hero).
 ##   room_tuning   JSON  {"gallery": {"fire_interval": 1.6}}: enemy speeds and fire rates, applied live
 ##   difficulty    str   "normal" | "hard"; the `veterans` segment (trait runs_completed >= 1) gets hard
 ##   heart_pickups bool  heart potions on or off
@@ -16,62 +17,68 @@ const Level := preload("res://demo/patch_day/level.gd")
 
 const DEFAULT_ORDER := ["hall", "gallery", "keep"]
 const MAX_ROOMS := 6
-const MAX_CRYSTALS := 6
-const MAX_ENEMIES := 14
+const MAX_CRYSTALS := 10
+const MAX_ENEMIES := 40
 
 const ROOMS := {
+	# Three chambers, three screens wide. Lanes of bats, a boost tube through timed spikes with a crystal
+	# on the return lane, then a gatehouse: the lever opens the portal and seals the way you came.
 	"hall": {
 		"title": "Bat Lanes",
-		"hint": "Cross the lanes between the bats",
-		"par": 32.0,
+		"hint": "Time the bats, ride the boost pads, pull the lever",
+		"par": 55.0,
 		"layout": [
-			"##b####b####b####b##",
-			"#P.................#",
-			"#####.####.####.####",
-			"#h.................#",
-			"####.####.####.#####",
-			"#.................h#",
-			"#####.####.####.####",
-			"#...C....h.....xx..#",
-			"#.xx.######.#####..#",
-			"#C........s....+.O.#",
-			"####################",
+			"##b####b####b####b####b####b####b####b####b####b####b####b##",
+			"#P.........x..........<<<<<<<<C<<<<<<...#L......h......#...#",
+			"#####.####.####.#####.###############.v.#.######.#######...#",
+			"#h..........h.......#.h.................#..........x...D...#",
+			"####.####.####.####.#####.####.####.#...#.##..##..##...#...#",
+			"#.......x.........h.#.........x....h....#.....s........#.O.#",
+			"#####.####.####.#####.####.####.####.#..#.##..##..##...#...#",
+			"#.C.x......h.....x..#..x.....x.......x...dF........x...D...#",
+			"#.##.######.######..#################...#.######.#######...#",
+			"#C........s....+...F..>>>>x>>>>>x>>>>...#.C.x....h...+.#...#",
+			"##b####b####b####b####b####b####b####b####b####b####b####b##",
 		],
 	},
+	# A pillar hall of casters, a boost gallery they watch through the gaps, then the vault: its lever
+	# opens the portal and drops shutters in front of the casters.
 	"gallery": {
 		"title": "The Gallery",
-		"hint": "Casters fire when they see you: use the pillars",
-		"par": 30.0,
+		"hint": "Casters fire when they see you: use pillars, pads and shutters",
+		"par": 60.0,
 		"layout": [
-			"##b####b####b####b##",
-			"#t.......C........t#",
-			"#.......xxx........#",
-			"#..##....##....##..#",
-			"#..##....##....##..#",
-			"#P.......s.......O.#",
-			"#..##....##....##..#",
-			"#..##....##....##..#",
-			"#.........+........#",
-			"#t.......C...C....t#",
-			"####################",
+			"##b####b####b####b####b####b####b####b####b####b####b####b##",
+			"#t........C........t#..t.....t.....t....#.....t....t...#...#",
+			"#.......xxx.........#.##.###.###.###.##.#.....d....d...#...#",
+			"#..##....##....##...#...................#..##....##....#...#",
+			"#..##....##....##...#.#####.#####.#####.#..............#.C.#",
+			"#P........s........F.>>>>>>>>>>>>>>>>>>..F....s..L.....D.O.#",
+			"#..##....##....##...#.#####.#####.#####.#..............#...#",
+			"#..##....##....##.......................#..##....##....#...#",
+			"#.........+.........#.##.###.###.###.##.#.....d....d...#...#",
+			"#t........C........t#..t..C..t..C..t....#..+..t....t...#...#",
+			"##b####b####b####b####b####b####b####b####b####b####b####b##",
 		],
 	},
+	# A lever opens the Warden's hall; another opens the way out (and shuts him in behind you); the
+	# last chamber is a gauntlet of spike columns under two casters.
 	"keep": {
 		"title": "Warden's Keep",
-		"hint": "Make the Warden slam into a wall, then dodge the ring",
-		"par": 34.0,
+		"hint": "Gates can trap the Warden. Make him slam, then dodge the ring",
+		"par": 65.0,
 		"layout": [
-			"##b####b####b####b##",
-			"#C......x..x......C#",
-			"#..................#",
-			"#...#..........#...#",
-			"#..................#",
-			"#P.......W.......O.#",
-			"#..................#",
-			"#...#..........#...#",
-			"#.s..............s.#",
-			"#+......x..x......+#",
-			"####################",
+			"##b####b####b####b####b####b####b####b####b####b####b####b##",
+			"#C......x.....x...L.#.>>>>>>>>>>>>>>>>..#...x..x..x..xt#...#",
+			"#.###.#####.#####.#.#...................#...x..x..x..x.#.C.#",
+			"#.#.....s.........#.#C..#....#....#...x.#...x..x..x..x.#...#",
+			"#.#.##.##.##.##.#.#.#...................#...x..x..x..x.#...#",
+			"#P......x....x......DF.......W..........dF..x..x..x..x.D.O.#",
+			"#.#.##.##.##.##.#.#.#...................#...x..x..x..x.#...#",
+			"#.#.........s.....#v#.x.#....#....#....C#...x..x..x..x.#...#",
+			"#.###.#####.#####.#.#...................#...x..x..x..x.#...#",
+			"#+......x.....x.....#..<<<<<<<<<<<<<<<+L#...x..x.Lx..xt#...#",
+			"##b####b####b####b####b####b####b####b####b####b####b####b##",
 		],
 	},
 }
@@ -85,6 +92,7 @@ const TUNING := {
 	"bolt_speed": {"default": 150.0, "min": 40.0, "max": 400.0, "label": "bolt speed"},
 	"warden_speed": {"default": 118.0, "min": 40.0, "max": 300.0, "label": "warden speed"},
 	"burst_count": {"default": 8.0, "min": 0.0, "max": 24.0, "label": "warden burst"},
+	"boost_speed": {"default": 480.0, "min": 200.0, "max": 900.0, "label": "boost pad speed"},
 }
 ## "hard" multiplies these (speeds up, interval down, more bolts).
 const HARD := {"slime_speed": 1.2, "bat_speed": 1.2, "warden_speed": 1.15, "bolt_speed": 1.15, "fire_interval": 0.7, "burst_count": 1.5}
@@ -115,16 +123,19 @@ static func sequence(order: Variant) -> Array[String]:
 static func validate_layout(rows: Variant) -> String:
 	if not (rows is Array) or rows.size() != C.ROWS:
 		return "needs %d rows" % C.ROWS
+	if not (rows[0] is String) or (rows[0] as String).length() < C.COLS or (rows[0] as String).length() > C.MAX_COLS:
+		return "rows need %d to %d characters" % [C.COLS, C.MAX_COLS]
+	var cols := (rows[0] as String).length()
 	var counts := {}
 	for y in C.ROWS:
-		if not (rows[y] is String) or (rows[y] as String).length() != C.COLS:
-			return "row %d needs %d characters" % [y, C.COLS]
+		if not (rows[y] is String) or (rows[y] as String).length() != cols:
+			return "row %d needs %d characters" % [y, cols]
 		var row: String = rows[y]
-		for x in C.COLS:
+		for x in cols:
 			var ch := row[x]
 			if not Level.LEGEND.contains(ch):
 				return "row %d has '%s', which isn't in the legend" % [y, ch]
-			var edge := x == 0 or y == 0 or x == C.COLS - 1 or y == C.ROWS - 1
+			var edge := x == 0 or y == 0 or x == cols - 1 or y == C.ROWS - 1
 			if edge and ch != "#" and ch != "b":
 				return "the border must be walls (row %d, column %d)" % [y, x]
 			counts[ch] = int(counts.get(ch, 0)) + 1
@@ -137,37 +148,61 @@ static func validate_layout(rows: Variant) -> String:
 		enemies += int(counts.get(ch, 0))
 	if enemies > MAX_ENEMIES or int(counts.get("B", 0)) > 0:
 		return "at most %d enemies (and no room-1 boss)" % MAX_ENEMIES
-	return "" if _all_reachable(rows) else "a crystal or the portal can't be reached from P"
+	if not _all_reachable(rows):
+		return "a crystal or the portal can't be reached from P"
+	if int(counts.get("D", 0)) + int(counts.get("d", 0)) > 0 and not _lever_reachable(rows):
+		return "gates need a lever (L) the player can reach from P"
+	return ""
 
 
-## Flood fill from P over non-wall cells: every crystal and the portal must be reachable.
+## Every crystal and the portal can be reached from P, counting gates as passable (a lever opens them).
 static func _all_reachable(rows: Array) -> bool:
-	var start := Vector2i(-1, -1)
-	var targets := 0
+	var seen := reach(rows, true)
 	for y in C.ROWS:
-		for x in C.COLS:
-			var ch: String = rows[y][x]
-			if ch == "P":
-				start = Vector2i(x, y)
-			elif ch == "C" or ch == "O":
-				targets += 1
+		var row: String = rows[y]
+		for x in row.length():
+			if (row[x] == "C" or row[x] == "O") and not seen.has(Vector2i(x, y)):
+				return false
+	return true
+
+
+## A lever can be reached from P with the gates as they start (D shut, d open).
+static func _lever_reachable(rows: Array) -> bool:
+	var seen := reach(rows, false)
+	for cell: Vector2i in seen:
+		if (rows[cell.y] as String)[cell.x] == "L":
+			return true
+	return false
+
+
+## Flood fill from P: the set (cell -> true) of cells the hero can walk to. Walls block; a shut gate
+## blocks unless `gates_passable`; boost pads are one-way (nobody walks left onto or off a ">" pad).
+static func reach(rows: Array, gates_passable: bool) -> Dictionary:
+	var cols := (rows[0] as String).length()
+	var start := Vector2i(-1, -1)
+	for y in C.ROWS:
+		var at := (rows[y] as String).find("P")
+		if at >= 0:
+			start = Vector2i(at, y)
 	var seen := {start: true}
 	var queue: Array[Vector2i] = [start]
-	var found := 0
 	while not queue.is_empty():
 		var cell: Vector2i = queue.pop_back()
+		var here := (rows[cell.y] as String)[cell.x]
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var n := cell + d
-			if seen.has(n) or n.x < 0 or n.y < 0 or n.x >= C.COLS or n.y >= C.ROWS:
+			if seen.has(n) or n.x < 0 or n.y < 0 or n.x >= cols or n.y >= C.ROWS:
 				continue
-			var ch: String = rows[n.y][n.x]
-			if ch == "#" or ch == "b":
+			var ch := (rows[n.y] as String)[n.x]
+			if ch == "#" or ch == "b" or (ch == "D" and not gates_passable):
+				continue
+			if d == Vector2i.LEFT and (here == ">" or ch == ">"):
+				continue
+			if d == Vector2i.RIGHT and (here == "<" or ch == "<"):
 				continue
 			seen[n] = true
-			if ch == "C" or ch == "O":
-				found += 1
 			queue.append(n)
-	return found == targets
+	return seen
 
 
 ## The layout to build: the Flagsmith override from `room_layouts` when it is valid, else built-in.

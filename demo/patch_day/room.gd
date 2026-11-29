@@ -1,9 +1,13 @@
 extends Node2D
 ## Patch Day rooms 2+ (after the onboarding room): collect every crystal to open the portal while
-## dodging bats, slimes, casters' bolts and the Warden. What a live-ops team changes without a rebuild
-## comes from Flagsmith through Liveforge (rules in rooms.gd):
+## dodging bats, slimes, casters' bolts and the Warden. The built-in rooms run three screens wide, in
+## chambers: the camera follows the hero and scrolls the map as he heads right (or back left).
+## Enemies wake as the hero comes near, so nothing acts off-screen. Boost pads launch the hero along
+## their lane, levers flip every gate in the room, and the last checkpoint touched is where he
+## respawns (with the gates as they were then).
+## What a live-ops team changes without a rebuild comes from Flagsmith through Liveforge (rooms.gd):
 ##   room_layouts  the map, read when the room loads (validated, else the built-in one)
-##   room_tuning   enemy speeds, fire interval, burst size: applied live, with a patch note
+##   room_tuning   enemy speeds, fire interval, burst size, boost speed: applied live, with a patch note
 ##   difficulty    "hard" for the `veterans` segment: applied live too
 ##   heart_pickups heart potions on or off
 ## main.gd picks which room comes next (new_rooms, room_order) and sends the events.
@@ -21,6 +25,7 @@ const Heart := preload("res://demo/patch_day/heart.gd")
 const Rooms := preload("res://demo/patch_day/rooms.gd")
 const Sfx := preload("res://demo/patch_day/sfx.gd")
 const Boss := preload("res://demo/patch_day/boss.gd")
+const Minimap := preload("res://demo/patch_day/minimap.gd")
 const Slime := preload("res://demo/patch_day/enemies/slime.gd")
 const Bat := preload("res://demo/patch_day/enemies/bat.gd")
 const Caster := preload("res://demo/patch_day/enemies/caster.gd")
@@ -31,12 +36,22 @@ const T_WARDEN := 109
 const PICKUP_PX := 18.0
 const PORTAL_PX := 18.0
 const WARDEN_HIT_PX := 22.0
+## Enemies wake when the hero is this close horizontally (a little more than half a screen).
+const WAKE_PX := 360.0
+## The camera holds still while the hero is within this distance of the screen centre...
+const CAM_DEADZONE := 40.0
+## ...and leads him by this many seconds of his horizontal speed (capped), so the map shifts ahead.
+const CAM_LOOKAHEAD := 0.25
+const CAM_LOOKAHEAD_MAX := 96.0
+const CAM_FOLLOW := 7.0
 
 enum State { PLAYING, DYING, EXITED }
 
 ## Set by main.gd before add_child.
 var room_id := "hall"
 var room_number := 2
+## False stops the camera following the hero (the visual QA overview frames the whole room).
+var follow := true
 
 var title := ""
 var layout_source := "built-in"
@@ -50,6 +65,8 @@ var hits := 0
 var elapsed := 0.0
 var started := false
 var collected := 0
+## World x at the centre of the screen (read by the minimap).
+var view_x := 0.0
 
 var level: Level
 var hud: Hud
@@ -68,6 +85,14 @@ var _bolts: Node2D
 var _shake := 0.0
 var _freeze := 0.0
 var _rng := RandomNumberGenerator.new()
+## Enemies already woken since the last (re)spawn.
+var _woken := {}
+## Extra wake-up delay right after a respawn, so nothing jumps the hero.
+var _grace := 0.0
+var _on_lever := -1
+var _checkpoint := -1
+var _respawn_at := Vector2.ZERO
+var _respawn_gates := {}
 
 
 func _ready() -> void:
@@ -115,16 +140,22 @@ func _ready() -> void:
 	_world.add_child(_bolts)
 	fx = Fx.new()
 	_world.add_child(fx)
+	_respawn_at = level.spawn
+	_respawn_gates = level.gate_state()
 
 	camera = Camera2D.new()
-	camera.position = level.bounds().get_center()
 	add_child(camera)
 	camera.make_current()
+	_update_camera(0.0, true)
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_hp(player.max_hp, player.max_hp)
 	hud.set_crystals(0, crystals.size())
 	hud.set_room("Room %d · %s%s" % [room_number, title, "  ·  HARD" if difficulty == "hard" else ""])
+	if level.cols > C.COLS:
+		var mm := Minimap.new()
+		mm.room = self
+		hud.add_child(mm)
 	Liveforge.flag_changed.connect(_on_flag_changed)
 	player.controls_enabled = true
 
@@ -142,7 +173,8 @@ func _spawn_enemies() -> void:
 				node = bat
 			"t":
 				var caster := Caster.new()
-				caster.phase = casters * 0.55
+				# Stagger neighbours so they don't fire in unison (cycles, so late casters aren't idle).
+				caster.phase = fmod(casters * 0.55, 2.2)
 				casters += 1
 				caster.windup_started.connect(func() -> void: Sfx.play("windup", 1.6))
 				caster.fired.connect(_fire_bolt)
@@ -178,6 +210,7 @@ func _apply_tuning() -> void:
 
 func _process(delta: float) -> void:
 	_update_shake(delta)
+	_update_camera(delta)
 	if state == State.EXITED:
 		return
 	if started:
@@ -192,12 +225,25 @@ func _process(delta: float) -> void:
 		return
 	if not started and (player.last_input.length() > 0.2 or player.dash_pressed_once):
 		started = true
-		for e in enemies:
-			e.call("wake", 0.4)
+	if started:
+		_grace = maxf(0.0, _grace - delta)
+		_wake_nearby()
 	_check_pickups()
+	_check_mechanics()
 	_check_portal()
 	if state == State.PLAYING:
 		_check_damage()
+
+
+## Wakes the enemies near the hero (all of them in a one-screen room).
+func _wake_nearby() -> void:
+	var one_screen := level.cols <= C.COLS
+	for e in enemies:
+		if _woken.has(e):
+			continue
+		if one_screen or absf(e.position.x - player.position.x) < WAKE_PX:
+			_woken[e] = true
+			e.call("wake", maxf(0.4, _grace))
 
 
 func _check_pickups() -> void:
@@ -213,6 +259,7 @@ func _check_pickups() -> void:
 				portal.open()
 				hud.set_key(true)
 				fx.ring(portal.position, C.ORCHID, 40.0, 0.5)
+				fx.text(player.position, "PORTAL OPEN", C.ORCHID)
 				Sfx.play("portal")
 				_shake = maxf(_shake, 0.3)
 	for h in hearts:
@@ -222,6 +269,46 @@ func _check_pickups() -> void:
 			hud.set_hp(player.hp, player.max_hp)
 			fx.burst(h.position + Vector2(0, -8), C.PINK, 12, 110.0, 0.4)
 			Sfx.play("heal")
+
+
+## Boost pads, levers, checkpoints and gates.
+func _check_mechanics() -> void:
+	var push := level.boost_at(player.position)
+	if push != Vector2.ZERO and player.boost(push, float(tuning["boost_speed"])):
+		Sfx.play("boost")
+		fx.burst(player.position, C.GOLD, 8, 90.0, 0.3)
+	# A lever is pulled by stepping onto it; step off and back on to pull it again.
+	var lever := level.lever_at(player.position)
+	if lever != -1 and lever != _on_lever:
+		_pull_lever(lever)
+	_on_lever = lever
+	var cp := level.checkpoint_at(player.position)
+	if cp != -1 and cp != _checkpoint:
+		_checkpoint = cp
+		_respawn_at = level.checkpoints[cp]
+		_respawn_gates = level.gate_state()
+		if not level.checkpoint_lit[cp]:
+			level.checkpoint_lit[cp] = true
+			Sfx.play("checkpoint")
+			fx.burst(_respawn_at + Vector2(4, -14), C.GOLD, 14, 120.0, 0.5)
+			fx.text(_respawn_at, "CHECKPOINT", C.GOLD)
+	var bodies: Array = [player.position]
+	for e in enemies:
+		if e is CharacterBody2D:
+			bodies.append(e.position)
+	level.update_gates(bodies)
+
+
+func _pull_lever(index: int) -> void:
+	level.toggle_gates()
+	Sfx.play("lever")
+	_shake = maxf(_shake, 0.25)
+	var at := level.cell_center(level.levers[index])
+	fx.ring(at, C.GOLD, 26.0, 0.35)
+	for g in level.gates:
+		fx.ring(level.cell_center(g["cell"]), C.STONE_LIGHT, 22.0, 0.35)
+		fx.burst(level.cell_center(g["cell"]), C.STONE_LIGHT, 6, 70.0, 0.3)
+	fx.text(at, "GATES FLIPPED", C.SAND_LIGHT)
 
 
 func _check_portal() -> void:
@@ -273,7 +360,7 @@ func _fire_bolt(origin: Vector2, direction: Vector2) -> void:
 	Sfx.play("shoot")
 
 
-## The Warden's slam into a wall bursts into a ring of bolts (room_tuning.burst_count).
+## The Warden's slam into a wall (or a shut gate) bursts into a ring of bolts (room_tuning.burst_count).
 func _on_warden_slam() -> void:
 	Sfx.play("slam")
 	_shake = maxf(_shake, 0.45)
@@ -313,15 +400,20 @@ func _die() -> void:
 		return
 	for b in _bolts.get_children():
 		b.queue_free()
+	# Everyone goes home and wakes again as the hero comes near; gates go back to the checkpoint's state.
 	for e in enemies:
 		if e == warden:
 			warden.reset_to(e.get_meta("home", warden.position))
 		else:
 			e.call("reset")
-		e.call("wake", 1.2)
-	player.respawn(level.spawn)
+	_woken.clear()
+	_grace = 1.2
+	level.restore_gates(_respawn_gates)
+	player.respawn(_respawn_at)
+	_on_lever = level.lever_at(_respawn_at)
 	hud.set_hp(player.hp, player.max_hp)
-	fx.ring(level.spawn, C.STONE_LIGHT, 30.0, 0.4)
+	fx.ring(_respawn_at, C.STONE_LIGHT, 30.0, 0.4)
+	_update_camera(0.0, true)
 	state = State.PLAYING
 	player.controls_enabled = true
 
@@ -346,6 +438,31 @@ func _exit() -> void:
 	tw.tween_property(player, "position", portal.position + Vector2(0, -2), 0.3)
 	tw.tween_property(player, "scale", Vector2(0.1, 0.1), 0.4)
 	tw.tween_property(player, "modulate:a", 0.0, 0.4)
+
+
+# --- Camera -----------------------------------------------------------------------------------------------
+
+## Follows the hero horizontally: a small dead zone, a look-ahead in the direction he runs, eased, and
+## clamped to the room (a one-screen room never moves). `snap` jumps straight there.
+func _update_camera(delta: float, snap := false) -> void:
+	if camera == null or level == null or not follow:
+		return
+	var width := level.bounds().size.x
+	var half := C.BASE_SIZE.x * 0.5
+	if width <= C.BASE_SIZE.x:
+		view_x = width * 0.5
+	else:
+		var focus := player.position.x + clampf(player.velocity.x * CAM_LOOKAHEAD, -CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_MAX)
+		var target := view_x
+		if snap:
+			target = player.position.x
+		elif focus > view_x + CAM_DEADZONE:
+			target = focus - CAM_DEADZONE
+		elif focus < view_x - CAM_DEADZONE:
+			target = focus + CAM_DEADZONE
+		target = clampf(target, half, width - half)
+		view_x = target if snap else lerpf(view_x, target, 1.0 - exp(-delta * CAM_FOLLOW))
+	camera.position = Vector2(roundf(view_x), level.bounds().get_center().y)
 
 
 func _update_shake(delta: float) -> void:

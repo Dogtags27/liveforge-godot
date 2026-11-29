@@ -6,7 +6,10 @@ const BASE_SIZE := Vector2i(640, 360)
 ## World cell size on screen (16 px Kenney tiles drawn at 2x).
 const CELL := 32
 const TILE := 16
+## One screen of the grid: room 1 and the narrowest room layout.
 const COLS := 20
+## Rooms after room 1 may be wider than the screen (the camera scrolls with the hero), up to this.
+const MAX_COLS := 80
 const ROWS := 11
 ## Screen position of world (0, 0): the 640x352 room is centred vertically in 640x360.
 const SCREEN_OFFSET := Vector2(0, 4)

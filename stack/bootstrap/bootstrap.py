@@ -137,7 +137,7 @@ FEATURES: list[dict[str, Any]] = [
         "type": "STANDARD",
         "initial_value": "{}",
         "default_enabled": True,
-        "description": 'JSON {"room id": [11 rows of 20 characters]} replacing a room\'s map live (legend in demo/patch_day/level.gd). Invalid layouts are ignored.',
+        "description": 'JSON {"room id": [11 rows of 20 to 80 characters]} replacing a room\'s map live; wider than 20 scrolls (legend in demo/patch_day/level.gd). Invalid layouts are ignored.',
     },
     {
         "name": "room_tuning",

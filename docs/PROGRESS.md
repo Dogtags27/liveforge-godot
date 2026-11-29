@@ -31,6 +31,14 @@ Living log so any session (or teammate) can pick up where the last one stopped. 
 
 ## Log
 
+### Sun Nov 29
+- **Bigger, harder rooms 2–4** (room 1, the Track 1 experiment room, is unchanged):
+  - Each room runs three screens wide (60 × 11) in three chambers. The camera follows the knight with a dead zone and look-ahead, and a minimap shows crystals, the portal, gates and checkpoints.
+  - New layout markers: `>` / `<` boost pads (one-way lanes), `D` / `d` gates and `L` levers (a pull flips every gate), and `F` checkpoints (the respawn point, restoring the gates as they were).
+  - Enemies wake as the knight comes near; casters only aim within about a screen.
+  - `room_tuning.<room>.boost_speed` is a new live-tunable number.
+  - The validator handles 20 to 80 columns, one-way pads and levers. A unit test proves the built-in rooms can't soft-lock the player, and a play test drives the real rooms headless.
+
 ### Sat Nov 28
 - **Public demo on one EC2 server:**
   - `play.` serves the game.
